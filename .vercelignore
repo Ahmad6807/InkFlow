@@ -1,0 +1,14 @@
+# Never upload local secrets or databases to a deployment.
+.env
+.env.*
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Local agent tooling does not belong in the deployed bundle.
+.agents/
+.claude/
+.codex/
+.mcp.json
+skills-lock.json
