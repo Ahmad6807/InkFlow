@@ -1,0 +1,101 @@
+import { CUSTOM_FONT_STYLE_ID } from "./fonts";
+import { PAPER_COLOR } from "./settings";
+
+const MAX_EXPORT_PIXELS = 24_000_000;
+const MAX_EXPORT_DIMENSION = 16_000;
+
+function safeFileName(title: string): string {
+  const cleaned = title
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+
+  return `${cleaned || "handwriting"}.png`;
+}
+
+function toBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) {
+        resolve(blob);
+      } else {
+        reject(new Error("The image could not be created. Try again."));
+      }
+    }, "image/png");
+  });
+}
+
+/**
+ * Captures the live DOM page with html2canvas so the result matches what the
+ * user sees, including tables, images, custom fonts and shapes. The export
+ * scale is reduced only for pages large enough to hit browser canvas limits.
+ */
+export async function capturePaperCanvas(
+  element: HTMLElement,
+): Promise<HTMLCanvasElement> {
+  if (!element) {
+    throw new Error("The page is not ready to export yet.");
+  }
+
+  await document.fonts.ready;
+
+  const { default: html2canvas } = await import("html2canvas");
+  const width = element.offsetWidth;
+  const height = element.offsetHeight;
+
+  if (!width || !height) {
+    throw new Error("The page is empty, so there is nothing to export.");
+  }
+
+  const scale = Math.max(
+    0.4,
+    Math.min(
+      2,
+      MAX_EXPORT_DIMENSION / Math.max(width, height),
+      Math.sqrt(MAX_EXPORT_PIXELS / (width * height)),
+    ),
+  );
+
+  return html2canvas(element, {
+    backgroundColor: PAPER_COLOR,
+    scale,
+    useCORS: true,
+    logging: false,
+    onclone: (clonedDocument: Document) => {
+      // User fonts live in a <style> injected at runtime; html2canvas builds a
+      // detached document, so copy the @font-face rules across explicitly.
+      const source = document.getElementById(CUSTOM_FONT_STYLE_ID);
+
+      if (!source?.textContent) {
+        return;
+      }
+
+      const clone = clonedDocument.createElement("style");
+      clone.id = CUSTOM_FONT_STYLE_ID;
+      clone.textContent = source.textContent;
+      clonedDocument.head.append(clone);
+    },
+  });
+}
+
+/** Downloads the rendered page as a PNG. */
+export async function downloadPaperPng(
+  element: HTMLElement,
+  title: string,
+): Promise<void> {
+  const canvas = await capturePaperCanvas(element);
+  const blob = await toBlob(canvas);
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = safeFileName(title);
+  link.rel = "noopener";
+  document.body.append(link);
+  link.click();
+  link.remove();
+
+  // Give the browser a moment to start the download before revoking.
+  window.setTimeout(() => URL.revokeObjectURL(url), 4_000);
+}

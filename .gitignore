@@ -30,8 +30,9 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files (keep real values out of git; commit the template)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -45,3 +46,12 @@ next-env.d.ts
 dev.log
 dev.pid
 screenshots/
+
+# local databases
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+/prisma/dev.db
+/prisma/dev.db-journal
+.neon

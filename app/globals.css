@@ -1,186 +1,274 @@
 @import "tailwindcss";
 
-/* Dark mode is driven by the `dark` class on <html>, toggled by the header control. */
-@custom-variant dark (&:where(.dark, .dark *));
+/*
+ * Handwriting fonts are self-hosted, so the app renders identically with no
+ * network access. Each file is OFL-licensed (see public/fonts/LICENSE.md).
+ */
+@font-face {
+  font-family: "Caveat";
+  src: url("/fonts/Caveat-Variable.ttf") format("truetype");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
 
-@theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+@font-face {
+  font-family: "Kalam";
+  src: url("/fonts/Kalam-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Patrick Hand";
+  src: url("/fonts/PatrickHand-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
 }
 
 html,
 body {
-  height: 100%;
-}
-
-/* Native controls (select menus, range tracks, scrollbars) follow the theme too. */
-html {
-  color-scheme: light;
-}
-
-html.dark {
-  color-scheme: dark;
+  min-height: 100%;
 }
 
 body {
-  background-color: #f1f5f9;
+  font-family:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica,
+    Arial, sans-serif;
+  background-color: #f2eee5;
+  color: #2b2723;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-.dark body {
-  background-color: #020617;
+::selection {
+  background: rgba(58, 74, 107, 0.18);
 }
 
-/*
- * Styles shared by the rendered pages and the hidden pagination measuring
- * container (lib/pagination.ts). Both must match exactly, otherwise the measured
- * split points would not line up with the pages.
- */
-.inkflow-content {
-  overflow-wrap: break-word;
-  /* Keep typed indentation and runs of spaces instead of collapsing them, both
-     on the page and in the hidden measuring container used for pagination. */
-  white-space: pre-wrap;
+button:not(:disabled) {
+  cursor: pointer;
 }
 
-.inkflow-content p {
-  margin: 0 0 0.65em;
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cabfa9 transparent;
 }
 
-.inkflow-content p:empty {
-  min-height: 1em;
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
 }
 
-.inkflow-content h1,
-.inkflow-content h2,
-.inkflow-content h3 {
-  margin: 0.6em 0 0.3em;
-  line-height: 1.25;
-  font-weight: 700;
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: #cabfa9;
+  background-clip: content-box;
 }
 
-.inkflow-content h1 {
-  font-size: 1.7em;
+::-webkit-scrollbar-track {
+  background: transparent;
 }
 
-.inkflow-content h2 {
-  font-size: 1.4em;
+/* The paper is the hero: a soft sheet shadow on a muted desk. */
+.paper-sheet {
+  box-shadow:
+    0 1px 1px rgba(61, 48, 28, 0.08),
+    0 2px 4px rgba(61, 48, 28, 0.06),
+    0 24px 48px -28px rgba(61, 48, 28, 0.55);
 }
 
-.inkflow-content h3 {
-  font-size: 1.15em;
+.ink-range {
+  accent-color: #3a4a6b;
 }
 
-.inkflow-content ul,
-.inkflow-content ol {
-  margin: 0 0 0.65em;
-  padding-left: 1.6em;
+/* A subtle dotted texture for the workspace background, drawn in CSS. */
+.desk-texture {
+  background-image: radial-gradient(
+    rgba(92, 78, 55, 0.09) 0.6px,
+    transparent 0.6px
+  );
+  background-size: 18px 18px;
 }
 
-.inkflow-content ul {
-  list-style: disc;
+/* Rich content shared by the editor and the rendered page. Hex/rgba colours
+   only, because html2canvas has to understand every value. */
+.doc-content {
+  overflow-wrap: anywhere;
 }
 
-.inkflow-content ol {
-  list-style: decimal;
+.doc-content > * + * {
+  margin-top: 0.55em;
 }
 
-.inkflow-content li {
-  margin: 0.1em 0;
-}
-
-.inkflow-content li > p {
+.doc-content p {
   margin: 0;
 }
 
-.inkflow-content blockquote {
-  margin: 0 0 0.65em;
-  padding-left: 0.9em;
-  border-left: 3px solid rgba(100, 116, 139, 0.45);
+.doc-content h1,
+.doc-content h2,
+.doc-content h3 {
+  margin: 0.5em 0 0.25em;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
-.inkflow-content table {
+.doc-content h1 {
+  font-size: 1.9em;
+}
+
+.doc-content h2 {
+  font-size: 1.45em;
+}
+
+.doc-content h3 {
+  font-size: 1.2em;
+}
+
+.doc-content h1[data-variant="title"] {
+  font-size: 2.4em;
+  letter-spacing: 0.015em;
+}
+
+.doc-content h2[data-variant="subtitle"] {
+  font-size: 1.35em;
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+.doc-content ul,
+.doc-content ol {
+  margin: 0.35em 0;
+  padding-left: 1.6em;
+}
+
+.doc-content ul {
+  list-style: disc;
+}
+
+.doc-content ol {
+  list-style: decimal;
+}
+
+.doc-content li {
+  margin: 0.1em 0;
+}
+
+.doc-content li > p {
+  margin: 0;
+}
+
+.doc-content blockquote {
+  margin: 0.5em 0;
+  border-left: 3px solid rgba(44, 58, 82, 0.28);
+  padding-left: 0.8em;
+  font-style: italic;
+}
+
+.doc-content hr {
+  margin: 0.8em 0;
+  border: 0;
+  border-top: 1px solid rgba(44, 58, 82, 0.28);
+}
+
+.doc-content a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.doc-content img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.5em auto;
+}
+
+.doc-content .tableWrapper {
+  overflow-x: auto;
+}
+
+.doc-content table {
   width: 100%;
-  margin: 0 0 0.65em;
+  margin: 0.5em 0;
   border-collapse: collapse;
   table-layout: fixed;
 }
 
-.inkflow-content th,
-.inkflow-content td {
-  border: 1px solid rgba(100, 116, 139, 0.45);
-  padding: 0.3em 0.5em;
-  text-align: left;
+.doc-content th,
+.doc-content td {
+  border: 1px solid rgba(44, 58, 82, 0.35);
+  padding: 0.3em 0.45em;
   vertical-align: top;
 }
 
-.inkflow-content th p,
-.inkflow-content td p {
-  margin: 0;
+.doc-content th {
+  background: rgba(44, 58, 82, 0.06);
+  font-weight: 600;
+  text-align: left;
 }
 
-.inkflow-content th {
-  font-weight: 700;
+.doc-content .doc-shape {
+  min-height: 3.2em;
+  margin: 0.6em 0;
+  padding: 0.7em 0.9em;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
 }
 
-.inkflow-content a {
-  text-decoration: underline;
+.doc-content div[data-doc-shape="rounded"] {
+  border-radius: 14px;
 }
 
-/*
- * Shapes: editable blocks with an outline. Rectangles and ellipses use CSS
- * borders, the path shapes use a background SVG, so the editor, the page and
- * the html2canvas export all draw the same outline.
- */
-.inkflow-shape {
-  /* Text sits in the middle of the shape, horizontally and vertically. */
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  margin: 0 0 0.65em;
-  min-height: 96px;
-  padding: 14px 18px;
-  text-align: center;
+.doc-content div[data-doc-shape="ellipse"] {
+  min-height: 5em;
+  padding: 1.1em 1.6em;
+  border-radius: 50% / 42%;
 }
 
-.inkflow-shape p {
-  margin: 0;
+.doc-content .ProseMirror-selectednode {
+  outline: 2px solid rgba(58, 74, 107, 0.45);
+  outline-offset: 2px;
 }
 
-.inkflow-shape p + p {
-  margin-top: 0.35em;
+.doc-content .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(58, 74, 107, 0.12);
+  pointer-events: none;
 }
 
-.inkflow-shape[data-shape="rectangle"] {
-  border: 1.5px solid rgba(100, 116, 139, 0.9);
+.doc-content .selectedCell {
+  position: relative;
 }
 
-.inkflow-shape[data-shape="rounded"] {
-  border: 1.5px solid rgba(100, 116, 139, 0.9);
-  border-radius: 12px;
+/* Editor-only chrome: comfortable padding and no browser focus ring. */
+.doc-editor .tiptap {
+  min-height: 210px;
+  padding: 12px 16px 18px;
+  outline: none;
 }
 
-.inkflow-shape[data-shape="ellipse"] {
-  border: 1.5px solid rgba(100, 116, 139, 0.9);
-  border-radius: 50%;
-  padding-left: 14%;
-  padding-right: 14%;
+.doc-editor .tiptap:focus-visible {
+  outline: 2px solid rgba(58, 74, 107, 0.25);
+  outline-offset: -2px;
 }
 
-.inkflow-shape[data-shape="triangle"] {
-  padding: 24px 22px;
+.doc-editor img.ProseMirror-selectednode {
+  box-shadow: 0 0 0 3px rgba(58, 74, 107, 0.35);
 }
 
-.inkflow-shape[data-shape="diamond"] {
-  padding: 24px 17%;
-}
-
-.inkflow-shape[data-shape="arrow"] {
-  padding: 14px 20px;
-}
-
-.inkflow-content img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-  margin: 0 0 0.65em;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

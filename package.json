@@ -6,9 +6,14 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "postinstall": "prisma generate",
+    "db:push": "prisma db push",
+    "db:studio": "prisma studio",
+    "test:font": "node scripts/test-font-pipeline.mjs"
   },
   "dependencies": {
+    "@prisma/client": "^6.19.0",
     "@tiptap/extension-color": "^3.32.0",
     "@tiptap/extension-highlight": "^3.32.0",
     "@tiptap/extension-image": "^3.32.0",
@@ -24,6 +29,7 @@
     "lucide-react": "^1.63.0",
     "next": "16.4.3",
     "opentype.js": "^2.0.0",
+    "prisma": "^6.19.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-dropzone": "^20.1.4",

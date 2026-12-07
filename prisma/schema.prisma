@@ -1,0 +1,90 @@
+// Prisma schema for the Text to Handwriting app.
+//
+// The app runs on Neon Postgres. `DATABASE_URL` is the pooled connection used
+// by the app at runtime; `DATABASE_URL_UNPOOLED` is the direct connection used
+// by Prisma Migrate so schema changes do not go through the pooler. Both are
+// written to `.env` by `neon link` / `neon env pull`.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+/// An account. Passwords are stored as scrypt hashes, never in plain text.
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  /// Lower-cased email, unique across all accounts.
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  fonts     Font[]
+  documents Document[]
+  sessions  Session[]
+}
+
+/// A signed-in browser. Only a SHA-256 hash of the cookie token is stored, so a
+/// database leak does not hand out working sessions.
+model Session {
+  tokenHash String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// A font the user drew by hand. `strokes` is the editable source of truth;
+/// `ttf` is the generated binary that gets served to the browser.
+model Font {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  /// Lower-cased name, unique per account.
+  nameKey   String
+  /// JSON: { "a": [[{x,y,w}, ...], ...], ... } in a 300x300 canvas.
+  strokes   String
+  /// The compiled TrueType font (opentype.js output).
+  ttf        Bytes
+  /// Number of characters that actually have strokes (shown in the UI).
+  glyphCount Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  documents Document[]
+
+  @@unique([userId, nameKey])
+  @@index([userId, createdAt])
+}
+
+/// A saved page: the typed content plus every setting needed to render it again.
+model Document {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String
+  content    String
+  fontSize   Int      @default(22)
+  lineHeight Float    @default(1.7)
+  inkColor   String   @default("#22304a")
+  paperStyle String   @default("ruled")
+  fontId     String?
+  /// Snapshot of the font name, so a deleted font still has a readable label.
+  fontName   String?
+  font       Font?    @relation(fields: [fontId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([userId, updatedAt])
+  @@index([fontId])
+}
