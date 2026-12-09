@@ -30,6 +30,50 @@
 
 :root {
   color-scheme: light;
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-subtle: #f7f7f7;
+  --surface-muted: #f1f1f1;
+  --text: #0a0a0a;
+  --text-soft: #333333;
+  --muted: #666666;
+  --border: #e2e2e2;
+  --border-subtle: #ededed;
+  --border-strong: #c7c7c7;
+  --accent: #0a0a0a;
+  --accent-hover: #2a2a2a;
+  --accent-contrast: #ffffff;
+  --desk: #f2f2f2;
+  --active-soft: #e8e8e8;
+  --danger: #b42318;
+  --danger-soft: #fee4e2;
+  --success: #067647;
+  --success-soft: #e7f6ec;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --surface-raised: #151515;
+  --surface-subtle: #111111;
+  --surface-muted: #1e1e1e;
+  --text: #ffffff;
+  --text-soft: #d4d4d4;
+  --muted: #a3a3a3;
+  --border: #2c2c2c;
+  --border-subtle: #202020;
+  --border-strong: #454545;
+  --accent: #ffffff;
+  --accent-hover: #d9d9d9;
+  --accent-contrast: #000000;
+  --desk: #000000;
+  --active-soft: #262626;
+  --danger: #ff8a7a;
+  --danger-soft: #3a1614;
+  --success: #7ee2a8;
+  --success-soft: #14281c;
 }
 
 html,
@@ -41,14 +85,182 @@ body {
   font-family:
     ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica,
     Arial, sans-serif;
-  background-color: #f2eee5;
-  color: #2b2723;
+  background-color: var(--bg);
+  color: var(--text);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
+/* The app was built with a warm palette. These mappings turn the existing
+   utility classes into the white/black theme without changing every JSX
+   colour. `!important` is needed because Tailwind utilities are single-class
+   rules. */
+[class*="bg-[#f2eee5]"],
+[class*="bg-[#f7f3ea]"],
+[class*="bg-[#fbf8f1]"],
+[class*="bg-[#fffdf7]"],
+[class*="bg-[#faf6ee]"],
+[class*="bg-[#f8f4ea]"],
+[class*="bg-[#f7f2e8]"],
+[class*="bg-[#f8f3e9]"] {
+  background-color: var(--surface) !important;
+}
+
+[class*="bg-[#f2ecdf]"],
+[class*="bg-[#f1ebdd]"],
+[class*="bg-[#efe8d9]"],
+[class*="bg-[#efe9dc]"],
+[class*="bg-[#f3ede1]"],
+[class*="bg-[#f6f1e6]"] {
+  background-color: var(--surface-muted) !important;
+}
+
+[class*="bg-[#e7e3f1]"],
+[class*="bg-[#e9e3f0]"],
+[class*="bg-[#e8e0d0]"] {
+  background-color: var(--active-soft) !important;
+}
+
+[class*="bg-[#e9e3d6]"] {
+  background-color: var(--desk) !important;
+}
+
+[class*="bg-[#2f3a54]"],
+[class*="bg-[#3a4a6b]"],
+[class*="bg-[#263049]"],
+[class*="bg-[#3c4a63]"] {
+  background-color: var(--accent) !important;
+}
+
+[class*="bg-[#f5e6e0]"],
+[class*="bg-[#fbeee8]"],
+[class*="bg-[#f8ebe6]"] {
+  background-color: var(--danger-soft) !important;
+}
+
+[class*="bg-[#2f3a2c]"] {
+  background-color: var(--success) !important;
+}
+
+[class*="bg-[#7d3427]"] {
+  background-color: var(--danger) !important;
+}
+
+[class*="bg-[#f0f4e9]"],
+[class*="bg-[#e8f0e2]"] {
+  background-color: var(--success-soft) !important;
+}
+
+[class*="bg-white/70"] {
+  background-color: var(--surface-muted) !important;
+}
+
+[class*="bg-[#6d8a5b]"] {
+  background-color: var(--text) !important;
+}
+
+[class*="text-[#2b2620]"],
+[class*="text-[#2b2723]"],
+[class*="text-[#38322a]"],
+[class*="text-[#3e392f]"],
+[class*="text-[#4b4336]"] {
+  color: var(--text) !important;
+}
+
+[class*="text-[#5c5345]"],
+[class*="text-[#6c6151]"],
+[class*="text-[#7c6f58]"],
+[class*="text-[#7d7160]"] {
+  color: var(--text-soft) !important;
+}
+
+[class*="text-[#8a7f6c]"],
+[class*="text-[#8f846f]"],
+[class*="text-[#9a8d76]"],
+[class*="text-[#a0947d]"],
+[class*="text-[#a99c84]"],
+[class*="text-[#a3977f]"],
+[class*="text-[#b3a88f]"],
+[class*="text-[#b6aa93]"] {
+  color: var(--muted) !important;
+}
+
+[class*="text-[#2f3a54]"],
+[class*="text-[#3a4a6b]"] {
+  color: var(--accent) !important;
+}
+
+[class*="text-[#fdf8ec]"],
+[class*="text-[#f1f7ec]"],
+[class*="text-[#f2f5fa]"],
+[class*="text-[#fdf2ed]"] {
+  color: var(--accent-contrast) !important;
+}
+
+[class*="text-[#8c3b28]"],
+[class*="text-[#8f3f2b]"],
+[class*="text-[#a4503c]"] {
+  color: var(--danger) !important;
+}
+
+[class*="text-[#39412f]"],
+[class*="text-[#4f6b3f]"] {
+  color: var(--success) !important;
+}
+
+[class*="border-[#e"],
+[class*="border-[#d"],
+[class*="border-[#c"],
+[class*="border-[#b"],
+[class*="border-black/10"] {
+  border-color: var(--border) !important;
+}
+
+[class*="border-[#e9c9bd]"],
+[class*="border-[#e5c2b8]"] {
+  border-color: var(--danger) !important;
+}
+
+[class*="border-[#cfd6c6]"] {
+  border-color: var(--success) !important;
+}
+
+[class*="border-[#3a4a6b]"] {
+  border-color: var(--accent) !important;
+}
+
+[class*="ring-[#3a4a6b]"] {
+  --tw-ring-color: var(--accent) !important;
+}
+
+[class*="ring-[#c9bfa9]"] {
+  --tw-ring-color: var(--border-strong) !important;
+}
+
+[class*="decoration-[#cfc4b0]"] {
+  text-decoration-color: var(--border-strong) !important;
+}
+
+[class*="ring-offset-[#fbf8f1]"] {
+  --tw-ring-offset-color: var(--surface) !important;
+}
+
+.paper-empty,
+.paper-empty * {
+  color: #4b4336 !important;
+}
+
+.paper-empty .paper-empty-icon {
+  background-color: #f1f1f1 !important;
+  color: #8a8a8a !important;
+}
+
 ::selection {
-  background: rgba(58, 74, 107, 0.18);
+  background: rgba(10, 10, 10, 0.16);
+}
+
+[data-theme="dark"] ::selection {
+  background: rgba(255, 255, 255, 0.24);
 }
 
 button:not(:disabled) {
@@ -57,7 +269,7 @@ button:not(:disabled) {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #cabfa9 transparent;
+  scrollbar-color: var(--border-strong) transparent;
 }
 
 ::-webkit-scrollbar {
@@ -68,7 +280,7 @@ button:not(:disabled) {
 ::-webkit-scrollbar-thumb {
   border: 3px solid transparent;
   border-radius: 999px;
-  background: #cabfa9;
+  background: var(--border-strong);
   background-clip: content-box;
 }
 
@@ -85,16 +297,23 @@ button:not(:disabled) {
 }
 
 .ink-range {
-  accent-color: #3a4a6b;
+  accent-color: var(--accent);
 }
 
 /* A subtle dotted texture for the workspace background, drawn in CSS. */
 .desk-texture {
   background-image: radial-gradient(
-    rgba(92, 78, 55, 0.09) 0.6px,
+    rgba(120, 120, 120, 0.16) 0.6px,
     transparent 0.6px
   );
   background-size: 18px 18px;
+}
+
+[data-theme="dark"] .desk-texture {
+  background-image: radial-gradient(
+    rgba(255, 255, 255, 0.08) 0.6px,
+    transparent 0.6px
+  );
 }
 
 /* Rich content shared by the editor and the rendered page. Hex/rgba colours
@@ -249,10 +468,18 @@ button:not(:disabled) {
 }
 
 /* Editor-only chrome: comfortable padding and no browser focus ring. */
+.doc-editor {
+  min-height: 0;
+}
+
 .doc-editor .tiptap {
-  min-height: 210px;
-  padding: 12px 16px 18px;
+  min-height: 100%;
+  padding: 18px 20px 28px;
   outline: none;
+}
+
+.doc-editor .tiptap p.is-editor-empty:first-child::before {
+  color: var(--muted);
 }
 
 .doc-editor .tiptap:focus-visible {
@@ -262,6 +489,14 @@ button:not(:disabled) {
 
 .doc-editor img.ProseMirror-selectednode {
   box-shadow: 0 0 0 3px rgba(58, 74, 107, 0.35);
+}
+
+@media (max-width: 640px) {
+  .editor-toolbar-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

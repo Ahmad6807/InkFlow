@@ -9,7 +9,9 @@ import {
   PenLine,
   Plus,
   Save,
+  Settings2,
   Trash2,
+  X,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -28,6 +30,7 @@ import {
   type FontBuilderLaunch,
 } from "@/components/studio/font-builder";
 import { PaperPreview } from "@/components/studio/paper-preview";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { api, messageOf } from "@/lib/api-client";
 import { downloadPaperPdf } from "@/lib/export-pdf";
 import { downloadPaperPng } from "@/lib/export-png";
@@ -119,6 +122,7 @@ export function HandwritingStudio({ user }: HandwritingStudioProps) {
   const [builder, setBuilder] = useState<FontBuilderLaunch | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [signingOut, setSigningOut] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
 
   const showNotice = useCallback((type: Notice["type"], message: string) => {
     setNotice({ type, message });
@@ -133,6 +137,30 @@ export function HandwritingStudio({ user }: HandwritingStudioProps) {
 
     return () => window.clearTimeout(timer);
   }, [notice]);
+
+  // The tools are a modal drawer. Lock the page behind it and let Escape close
+  // it, on both desktop and mobile.
+  useEffect(() => {
+    if (!panelOpen) {
+      return;
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        setPanelOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [panelOpen]);
 
   // Live preview is debounced briefly so fast typing stays smooth on long text.
   useEffect(() => {
@@ -517,56 +545,27 @@ export function HandwritingStudio({ user }: HandwritingStudioProps) {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-2 rounded-lg border border-[#e2dacb] bg-[#fffdf7] py-1 pl-1 pr-1.5">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#e7dfcf] text-[10px] font-semibold uppercase text-[#4b4336]">
-                {user.name
-                  .split(/\s+/)
-                  .map((part) => part[0])
-                  .join("")
-                  .slice(0, 2)
-                  .toUpperCase()}
-              </span>
-              <div className="min-w-0 max-w-[150px]">
-                <p className="truncate text-[11px] font-semibold leading-4">
-                  {user.name}
-                </p>
-                <p className="truncate text-[9px] leading-3 text-[#8a7f6c]">
-                  {user.email}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => void handleSignOut()}
-                disabled={signingOut}
-                aria-label="Sign out"
-                title="Sign out"
-                className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-[#8a7f6c] transition-colors hover:bg-[#f1ebdd] hover:text-[#2b2620] disabled:opacity-50"
-              >
-                {signingOut ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <LogOut className="h-3.5 w-3.5" />
-                )}
-              </button>
-            </div>
-
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setBuilder({ kind: "create" })}
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#2f3a54] px-4 text-sm font-medium text-[#fdf8ec] shadow-sm transition-colors hover:bg-[#263049]"
+              onClick={() => setPanelOpen(true)}
+              aria-label="Open studio tools"
+              aria-expanded={panelOpen}
+              aria-controls="studio-tools"
+              title="Styles, save and saved pages"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] shadow-sm transition-colors hover:bg-[var(--surface-muted)]"
             >
-              <Pencil className="h-4 w-4" />
-              Create your own font
+              <Settings2 className="h-[18px] w-[18px]" />
             </button>
+            <ThemeToggle />
           </div>
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-[1560px] gap-4 px-4 py-4 sm:px-6 lg:grid-cols-[minmax(0,520px)_minmax(0,1fr)] lg:items-start lg:py-5">
-        <div className="flex min-w-0 flex-col gap-4">
+      <main className="mx-auto grid max-w-[1560px] gap-4 px-4 py-4 sm:px-6 lg:grid-cols-2 lg:items-stretch lg:py-5">
+        <div className="flex min-w-0 flex-col">
           {/* Compose ------------------------------------------------------- */}
-          <section className="rounded-2xl border border-[#e0d8c7] bg-[#fbf8f1] shadow-[0_1px_2px_rgba(61,48,28,0.06)]">
+          <section className="flex h-[68vh] min-h-[430px] flex-col rounded-2xl border border-[#e0d8c7] bg-[#fbf8f1] shadow-[0_1px_2px_rgba(61,48,28,0.06)] lg:h-[calc(100vh-104px)]">
             <div className="flex items-center justify-between gap-2 border-b border-[#eee7d9] px-4 py-3">
               <div className="flex items-center gap-2">
                 <FileText className="h-4 w-4 text-[#8a7f6c]" />
@@ -579,25 +578,104 @@ export function HandwritingStudio({ user }: HandwritingStudioProps) {
               ) : null}
             </div>
 
-            <RichEditor
-              key={editorRevision}
-              initialContent={content}
-              fonts={fontOptions}
-              baseFamily={activeFont?.family ?? "Caveat"}
-              baseFontSize={fontSize}
-              baseLineHeight={lineHeight}
-              inkColor={inkColor}
-              onChange={handleEditorChange}
-              onNotice={(message, type) =>
-                showNotice(type ?? "info", message)
-              }
-            />
+            <div className="min-h-0 flex-1">
+              <RichEditor
+                key={editorRevision}
+                initialContent={content}
+                fonts={fontOptions}
+                baseFamily={activeFont?.family ?? "Caveat"}
+                baseFontSize={fontSize}
+                baseLineHeight={lineHeight}
+                inkColor={inkColor}
+                onChange={handleEditorChange}
+                onNotice={(message, type) =>
+                  showNotice(type ?? "info", message)
+                }
+              />
+            </div>
 
             <div className="flex items-center justify-between gap-2 border-t border-[#eee7d9] px-4 py-2 text-[11px] text-[#8a7f6c]">
               <span>Formatting shows up live on the paper →</span>
               <span>{plainText.length.toLocaleString()} chars</span>
             </div>
           </section>
+        </div>
+
+        {panelOpen ? (
+          <button
+            type="button"
+            aria-label="Close studio tools"
+            onClick={() => setPanelOpen(false)}
+            className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px]"
+          />
+        ) : null}
+
+        <aside
+          id="studio-tools"
+          aria-label="Studio tools"
+          aria-hidden={!panelOpen}
+          inert={!panelOpen}
+          className={`fixed inset-y-0 right-0 z-50 flex w-full max-w-[440px] flex-col border-l border-[#e0d8c7] bg-[#fbf8f1] shadow-2xl transition-transform duration-300 ease-out ${
+            panelOpen ? "translate-x-0" : "pointer-events-none translate-x-full"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-3 border-b border-[#eee7d9] px-4 py-3">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#8a7f6c]">
+                Handwritten
+              </p>
+              <h2 className="text-base font-semibold">Studio tools</h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPanelOpen(false)}
+              aria-label="Close studio tools"
+              className="grid h-9 w-9 place-items-center rounded-full border border-[#e0d8c7] bg-[#fffdf7] text-[#5c5345] hover:bg-[#f1ebdd]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="space-y-4 p-4">
+              <div className="flex items-center gap-2 rounded-xl border border-[#e0d8c7] bg-[#f8f4ea] p-2">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#2f3a54] text-[11px] font-semibold uppercase text-[#fdf8ec]">
+                  {user.name
+                    .split(/\s+/)
+                    .map((part) => part[0])
+                    .join("")
+                    .slice(0, 2)
+                    .toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-semibold">{user.name}</p>
+                  <p className="truncate text-[10px] text-[#8a7f6c]">
+                    {user.email}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  disabled={signingOut}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#ddd4c2] bg-[#fffdf7] px-2.5 text-[11px] font-medium text-[#5c5345] hover:bg-[#f1ebdd] disabled:opacity-50"
+                >
+                  {signingOut ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <LogOut className="h-3.5 w-3.5" />
+                  )}
+                  Sign out
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setBuilder({ kind: "create" })}
+                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#2f3a54] px-4 text-sm font-medium text-[#fdf8ec] shadow-sm transition-colors hover:bg-[#263049]"
+              >
+                <Pencil className="h-4 w-4" />
+                Create your own font
+              </button>
 
           {/* Style -------------------------------------------------------- */}
           <section className="rounded-2xl border border-[#e0d8c7] bg-[#fbf8f1] p-4 shadow-[0_1px_2px_rgba(61,48,28,0.06)]">
@@ -914,10 +992,12 @@ export function HandwritingStudio({ user }: HandwritingStudioProps) {
             onOpen={(id) => void handleOpenDocument(id)}
             onDelete={(document) => void handleDeleteDocument(document)}
           />
-        </div>
+            </div>
+          </div>
+        </aside>
 
         {/* Paper ---------------------------------------------------------- */}
-        <section className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#ddd4c2] bg-[#e9e3d6] lg:sticky lg:top-[84px]">
+        <section className="flex h-[68vh] min-h-[430px] min-w-0 flex-col overflow-hidden rounded-2xl border border-[#ddd4c2] bg-[#e9e3d6] lg:h-[calc(100vh-104px)]">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ddd4c2] bg-[#f7f3ea] px-4 py-2.5">
             <div className="flex min-w-0 items-center gap-2">
               <span className="h-2 w-2 shrink-0 rounded-full bg-[#6d8a5b]" />
@@ -965,7 +1045,7 @@ export function HandwritingStudio({ user }: HandwritingStudioProps) {
             </div>
           </div>
 
-          <div className="desk-texture max-h-[70vh] min-h-[420px] overflow-auto p-3 sm:p-5 lg:max-h-[calc(100vh-184px)]">
+          <div className="desk-texture min-h-0 flex-1 overflow-auto p-3 sm:p-5">
             <div className="mx-auto w-full max-w-[760px]">
               <PaperPreview
                 html={previewHtml}
@@ -990,7 +1070,7 @@ export function HandwritingStudio({ user }: HandwritingStudioProps) {
 
       <footer className="mx-auto max-w-[1560px] px-4 pb-6 pt-1 text-center text-[11px] text-[#a99c84] sm:px-6">
         Signed in as {user.name} · pages and fonts are stored in your account
-        in the local SQLite database
+        in the Neon Postgres database
       </footer>
 
       {builder ? (

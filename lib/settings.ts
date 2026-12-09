@@ -7,8 +7,8 @@ export const DEFAULT_SETTINGS = {
   paperStyle: "ruled" as PaperStyle,
 };
 
-export const FONT_SIZE_RANGE = { min: 12, max: 44 };
-export const LINE_HEIGHT_RANGE = { min: 1.2, max: 2.4 };
+export const FONT_SIZE_RANGE = { min: 5, max: 44 };
+export const LINE_HEIGHT_RANGE = { min: 0.5, max: 2.4 };
 
 export const INK_COLORS = [
   { label: "Ink blue", value: "#22304a" },
@@ -25,7 +25,7 @@ export const PAPER_STYLES: { value: PaperStyle; label: string }[] = [
   { value: "grid", label: "Grid" },
 ];
 
-export const PAPER_COLOR = "#fdfbf3";
+export const PAPER_COLOR = "#ffffff";
 
 // Rich pages can embed images as data URLs, so the save limit is generous.
 export const MAX_DOCUMENT_LENGTH = 4_000_000;
