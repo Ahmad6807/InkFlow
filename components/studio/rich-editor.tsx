@@ -497,7 +497,7 @@ export function RichEditor({
   const highlightActive = editor.isActive("highlight");
 
   return (
-    <div>
+    <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center gap-1 border-b border-[#eee7d9] px-2 pt-1.5">
         {(["home", "insert"] as const).map((name) => (
           <button
@@ -522,7 +522,7 @@ export function RichEditor({
 
       {tab === "home" ? (
         <div className="space-y-1.5 border-b border-[#eee7d9] bg-[#faf6ee] px-2 py-2">
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="editor-toolbar-row flex flex-wrap items-center gap-1">
             <Group>
               <ToolButton
                 label="Undo (Ctrl/⌘ Z)"
@@ -601,7 +601,7 @@ export function RichEditor({
             </select>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="editor-toolbar-row flex flex-wrap items-center gap-1">
             <Group>
               <ToolButton
                 label="Bold (Ctrl/⌘ B)"
@@ -720,7 +720,7 @@ export function RichEditor({
             </label>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="editor-toolbar-row flex flex-wrap items-center gap-1">
             <Group>
               <ToolButton
                 label="Bulleted list (Ctrl/⌘ Shift 8)"
@@ -994,12 +994,12 @@ export function RichEditor({
       )}
 
       <div
-        className="doc-editor max-h-[340px] overflow-y-auto"
+        className="doc-editor min-h-[240px] flex-1 overflow-y-auto"
         style={{
           fontFamily: cssFontFamily(baseFamily),
           fontSize: `${baseFontSize}px`,
           lineHeight: baseLineHeight,
-          color: inkColor,
+          color: "var(--text)",
         }}
       >
         <EditorContent editor={editor} />

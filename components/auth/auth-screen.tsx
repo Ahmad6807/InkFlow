@@ -4,6 +4,8 @@ import { ArrowRight, Loader2, LockKeyhole, PenLine } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { ThemeToggle } from "@/components/theme/theme-toggle";
+
 type Mode = "signup" | "login";
 
 /**
@@ -60,6 +62,7 @@ export function AuthScreen() {
 
   return (
     <div className="desk-texture flex min-h-screen items-center justify-center bg-[#f2eee5] px-4 py-10 text-[#2b2620]">
+      <ThemeToggle className="fixed right-4 top-4 z-20" />
       <div className="w-full max-w-[440px]">
         <div className="mb-5 flex items-center gap-3">
           <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#2f3a54] text-[#fdf8ec] shadow-sm">

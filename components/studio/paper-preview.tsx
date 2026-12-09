@@ -87,7 +87,7 @@ export function PaperPreview({
   }, []);
 
   const padding = Math.max(28, Math.round(width * 0.07));
-  const linePx = Math.max(16, Math.round(fontSize * lineHeight));
+  const linePx = Math.max(4, Math.round(fontSize * lineHeight));
   const background = paperBackground(paperStyle, linePx, padding);
   const empty = !hasRichContent(html);
 
@@ -118,9 +118,9 @@ export function PaperPreview({
       </div>
 
       {empty ? (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-8">
+        <div className="paper-empty pointer-events-none absolute inset-0 flex items-center justify-center px-8">
           <div className="max-w-[300px] text-center">
-            <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-[#f1ebdd] text-[#a2947a]">
+            <span className="paper-empty-icon mx-auto grid h-12 w-12 place-items-center rounded-full bg-[#f1ebdd] text-[#a2947a]">
               <PenLine className="h-5 w-5" />
             </span>
             <p className="mt-3 font-serif text-lg text-[#4b4336]">
