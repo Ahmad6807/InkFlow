@@ -61,6 +61,8 @@
   --success-soft: #eaf4ee;
 
   --ring: #121211;
+  /* Paper is always white, in both themes, like real paper. */
+  --paper: #ffffff;
   --radius-sm: 8px;
   --radius: 10px;
   --radius-lg: 14px;
@@ -623,6 +625,7 @@ select.ui-field {
 
 .paper-sheet {
   border-radius: 2px;
+  background-color: var(--paper, #ffffff);
   box-shadow: var(--shadow-sheet);
 }
 
@@ -772,17 +775,22 @@ select.ui-field {
 
 /* Paper-sized sheets in the writing area. `--page-h`, `--page-top`, `--page-pad`,
    `--page-gap`, `--page-w` and `--page-inset` are measured and set by
-   applyEditorPageBreaks, so the bands always match the page breaks. */
+   applyEditorPageBreaks, so the bands always match the page breaks. The sheet is
+   always a whole page tall, so the user can click anywhere on it, and it stays
+   white in both themes with dark ink so the writing is always visible. */
 .doc-editor .tiptap {
   position: relative;
-  min-height: 100%;
-  padding: calc(var(--page-pad, 18) * 1px) var(--page-inset, 16px) 0;
+  min-height: max(
+    100%,
+    calc(var(--page-h, 560) * 1px + var(--page-pad, 18) * 2px)
+  );
+  padding: calc(var(--page-pad, 18) * 1px) var(--page-inset, 16px);
   outline: none;
   background-color: var(--desk);
   background-image: linear-gradient(
     to bottom,
-    var(--surface) 0,
-    var(--surface) calc((var(--page-top, 600) - var(--page-gap, 22)) * 1px),
+    var(--paper, #ffffff) 0,
+    var(--paper, #ffffff) calc((var(--page-top, 600) - var(--page-gap, 22)) * 1px),
     transparent calc((var(--page-top, 600) - var(--page-gap, 22)) * 1px),
     transparent calc(var(--page-top, 600) * 1px)
   );

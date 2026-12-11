@@ -1248,7 +1248,9 @@ export function RichEditor({
           fontFamily: cssFontFamily(baseFamily),
           fontSize: `${baseFontSize}px`,
           lineHeight: baseLineHeight,
-          color: "var(--text)",
+          // The writing area is white paper in both themes, so the text uses the
+          // ink colour, never the theme text colour (white ink on white paper).
+          color: inkColor,
         }}
       >
         <EditorContent editor={editor} />
