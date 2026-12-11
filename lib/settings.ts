@@ -1,8 +1,8 @@
 import type { PaperStyle } from "./types";
 
 export const DEFAULT_SETTINGS = {
-  fontSize: 22,
-  lineHeight: 1.7,
+  fontSize: 14,
+  lineHeight: 1.4,
   inkColor: "#22304a",
   paperStyle: "ruled" as PaperStyle,
 };

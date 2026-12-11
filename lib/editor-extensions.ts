@@ -109,7 +109,8 @@ const FONT_SIZE_STEPS = [12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 42, 48];
 
 function stepFontSize(editor: Editor, direction: 1 | -1): boolean {
   const attributes = editor.getAttributes("textStyle");
-  const current = Number.parseFloat(String(attributes.fontSize ?? "")) || 22;
+  const current =
+    Number.parseFloat(String(attributes.fontSize ?? "")) || 14;
   const found = FONT_SIZE_STEPS.findIndex((size) => size >= current);
   const index = found === -1 ? FONT_SIZE_STEPS.length - 1 : found;
   const next = Math.min(

@@ -61,160 +61,214 @@ export function AuthScreen() {
   };
 
   return (
-    <div className="desk-texture flex min-h-screen items-center justify-center bg-[#f2eee5] px-4 py-10 text-[#2b2620]">
-      <ThemeToggle className="fixed right-4 top-4 z-20" />
-      <div className="w-full max-w-[440px]">
-        <div className="mb-5 flex items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#2f3a54] text-[#fdf8ec] shadow-sm">
-            <PenLine className="h-5 w-5" />
-          </span>
-          <div>
-            <p className="font-serif text-2xl font-semibold leading-none tracking-tight">
-              Handwritten
-            </p>
-            <p className="mt-1 text-[11px] text-[#8a7f6c]">
-              Type it. Watch it become handwriting.
-            </p>
+    <div className="flex min-h-dvh flex-col bg-[var(--bg)] text-[var(--text)]">
+      <header className="app-header">
+        <div className="app-header-inner">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="brand-mark" aria-hidden>
+              <PenLine className="h-[17px] w-[17px]" />
+            </span>
+            <div className="min-w-0">
+              <p className="brand-name truncate">Handwritten</p>
+              <p className="brand-tagline hidden truncate sm:block">
+                Type it. Watch it become handwriting.
+              </p>
+            </div>
           </div>
+          <ThemeToggle />
         </div>
+      </header>
 
-        <div className="rounded-2xl border border-[#e0d8c7] bg-[#fbf8f1] p-5 shadow-[0_18px_45px_-30px_rgba(61,48,28,0.55)] sm:p-7">
-          <div className="flex rounded-lg border border-[#e2dacb] bg-[#f2ecdf] p-1">
-            <button
-              type="button"
-              onClick={() => switchMode("signup")}
-              aria-pressed={mode === "signup"}
-              className={`h-9 flex-1 rounded-md text-xs font-semibold transition-colors ${
-                mode === "signup"
-                  ? "bg-[#fffdf7] text-[#2b2620] shadow-sm"
-                  : "text-[#8a7f6c] hover:text-[#5c5345]"
-              }`}
-            >
-              Create account
-            </button>
-            <button
-              type="button"
-              onClick={() => switchMode("login")}
-              aria-pressed={mode === "login"}
-              className={`h-9 flex-1 rounded-md text-xs font-semibold transition-colors ${
-                mode === "login"
-                  ? "bg-[#fffdf7] text-[#2b2620] shadow-sm"
-                  : "text-[#8a7f6c] hover:text-[#5c5345]"
-              }`}
-            >
-              Sign in
-            </button>
-          </div>
-
-          <h1 className="mt-5 font-serif text-2xl leading-tight">
-            {mode === "signup" ? "Start your notebook" : "Welcome back"}
-          </h1>
-          <p className="mt-1 text-xs leading-5 text-[#8a7f6c]">
-            {mode === "signup"
-              ? "Your pages and hand-drawn fonts are saved to this account."
-              : "Sign in to open your saved pages and fonts."}
+      <main className="mx-auto grid w-full max-w-[1180px] flex-1 items-stretch gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[1.05fr_minmax(0,420px)] lg:gap-14 lg:py-12">
+        {/* Sample sheet: shows what the tool makes before you sign up. */}
+        <section className="relative order-2 hidden lg:order-1 lg:flex lg:flex-col lg:justify-center">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+            A page made here
           </p>
 
-          <form onSubmit={(event) => void handleSubmit(event)} className="mt-5 space-y-3">
-            {mode === "signup" ? (
+          <div className="mt-4 rounded-[18px] bg-[var(--surface-muted)] p-6 xl:p-10">
+            <div
+              aria-hidden
+              className="relative rounded-[3px] bg-white px-8 py-9 shadow-[var(--shadow-sheet)] xl:px-12 xl:py-12"
+              style={{
+                backgroundImage:
+                  "repeating-linear-gradient(to bottom, transparent 0, transparent 33px, rgba(44,58,82,0.16) 33px, rgba(44,58,82,0.16) 34px)",
+              }}
+            >
+              <p
+                className="text-[15px] text-[#8d8d86]"
+                style={{ fontFamily: "'Caveat', cursive" }}
+              >
+                12 March
+              </p>
+              <p
+                className="mt-2 text-[34px] leading-[34px] text-[#1b1a17]"
+                style={{ fontFamily: "'Caveat', cursive" }}
+              >
+                Dear Sam,
+              </p>
+              <p
+                className="mt-1 text-[27px] leading-[34px] text-[#22304a]"
+                style={{ fontFamily: "'Caveat', cursive" }}
+              >
+                Thank you for the long walk by the river. I kept the small stone
+                you found and put it on my desk, next to the lamp.
+              </p>
+              <p
+                className="mt-1 text-[27px] leading-[34px] text-[#22304a]"
+                style={{ fontFamily: "'Caveat', cursive" }}
+              >
+                Write back soon, Ada
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-6 grid grid-cols-3 gap-4">
+            {[
+              { title: "Your own font", note: "Draw 73 glyphs once." },
+              { title: "Live paper", note: "See every keystroke." },
+              { title: "PNG and PDF", note: "Print a real page." },
+            ].map((item) => (
+              <div key={item.title}>
+                <p className="text-[12.5px] font-semibold">{item.title}</p>
+                <p className="mt-0.5 text-[11.5px] leading-4 text-[var(--muted)]">
+                  {item.note}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="order-1 flex w-full flex-col justify-center lg:order-2">
+          <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-7">
+            <div className="ui-seg" role="group" aria-label="Account action">
+              <button
+                type="button"
+                onClick={() => switchMode("signup")}
+                aria-pressed={mode === "signup"}
+                className="ui-seg-btn"
+              >
+                Create account
+              </button>
+              <button
+                type="button"
+                onClick={() => switchMode("login")}
+                aria-pressed={mode === "login"}
+                className="ui-seg-btn"
+              >
+                Sign in
+              </button>
+            </div>
+
+            <h1 className="mt-6 font-[family-name:var(--serif)] text-[26px] leading-tight tracking-tight">
+              {mode === "signup" ? "Start your notebook" : "Welcome back"}
+            </h1>
+            <p className="mt-1.5 text-[12.5px] leading-5 text-[var(--muted)]">
+              {mode === "signup"
+                ? "Your pages and hand-drawn fonts are saved to this account."
+                : "Sign in to open your saved pages and fonts."}
+            </p>
+
+            <form
+              onSubmit={(event) => void handleSubmit(event)}
+              className="mt-6 space-y-3.5"
+            >
+              {mode === "signup" ? (
+                <label className="block">
+                  <span className="ui-label">Your name</span>
+                  <input
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    autoComplete="name"
+                    required
+                    minLength={2}
+                    maxLength={60}
+                    placeholder="Ada Lovelace"
+                    className="ui-field mt-1.5"
+                  />
+                </label>
+              ) : null}
+
               <label className="block">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8a7f6c]">
-                  Your name
-                </span>
+                <span className="ui-label">Email</span>
                 <input
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  autoComplete="name"
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  autoComplete="email"
                   required
-                  minLength={2}
-                  maxLength={60}
-                  placeholder="Ada Lovelace"
-                  className="mt-1.5 h-11 w-full rounded-lg border border-[#ddd4c2] bg-[#fffdf7] px-3 text-sm outline-none placeholder:text-[#b3a88f] focus:border-[#3a4a6b] focus:ring-2 focus:ring-[#3a4a6b]/15"
+                  placeholder="you@example.com"
+                  className="ui-field mt-1.5"
                 />
               </label>
-            ) : null}
 
-            <label className="block">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8a7f6c]">
-                Email
-              </span>
-              <input
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                autoComplete="email"
-                required
-                placeholder="you@example.com"
-                className="mt-1.5 h-11 w-full rounded-lg border border-[#ddd4c2] bg-[#fffdf7] px-3 text-sm outline-none placeholder:text-[#b3a88f] focus:border-[#3a4a6b] focus:ring-2 focus:ring-[#3a4a6b]/15"
-              />
-            </label>
+              <label className="block">
+                <span className="ui-label">Password</span>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                  required
+                  minLength={8}
+                  maxLength={200}
+                  placeholder={
+                    mode === "signup" ? "At least 8 characters" : "Your password"
+                  }
+                  className="ui-field mt-1.5"
+                />
+              </label>
 
-            <label className="block">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8a7f6c]">
-                Password
-              </span>
-              <input
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                required
-                minLength={8}
-                maxLength={200}
-                placeholder={mode === "signup" ? "At least 8 characters" : "Your password"}
-                className="mt-1.5 h-11 w-full rounded-lg border border-[#ddd4c2] bg-[#fffdf7] px-3 text-sm outline-none placeholder:text-[#b3a88f] focus:border-[#3a4a6b] focus:ring-2 focus:ring-[#3a4a6b]/15"
-              />
-            </label>
+              {error ? (
+                <p
+                  role="alert"
+                  className="rounded-[var(--radius)] border border-[var(--danger)] bg-[var(--danger-soft)] px-3 py-2 text-[12px] leading-5 text-[var(--danger)]"
+                >
+                  {error}
+                </p>
+              ) : null}
 
-            {error ? (
-              <p
-                role="alert"
-                className="rounded-lg border border-[#e5c2b8] bg-[#f8ebe6] px-3 py-2 text-xs leading-5 text-[#8c3b28]"
+              <button
+                type="submit"
+                disabled={submitting}
+                className="ui-btn ui-btn-primary h-11 w-full text-[13.5px]"
               >
-                {error}
-              </p>
-            ) : null}
+                {submitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <ArrowRight className="h-4 w-4" />
+                )}
+                {submitting
+                  ? mode === "signup"
+                    ? "Creating your account…"
+                    : "Signing in…"
+                  : mode === "signup"
+                    ? "Create account"
+                    : "Sign in"}
+              </button>
+            </form>
 
+            <p className="mt-4 flex items-start gap-1.5 text-[11px] leading-4 text-[var(--muted)]">
+              <LockKeyhole className="mt-0.5 h-3 w-3 shrink-0" />
+              Passwords are stored as salted scrypt hashes. Your session stays in
+              an HttpOnly cookie on this browser.
+            </p>
+          </div>
+
+          <p className="mt-4 text-center text-[11.5px] text-[var(--muted)]">
+            {mode === "signup"
+              ? "Already have an account?"
+              : "New to Handwritten?"}{" "}
             <button
-              type="submit"
-              disabled={submitting}
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#2f3a54] text-sm font-semibold text-[#fdf8ec] transition-colors hover:bg-[#263049] disabled:opacity-60"
+              type="button"
+              onClick={() => switchMode(mode === "signup" ? "login" : "signup")}
+              className="font-semibold text-[var(--text)] underline decoration-[var(--border-strong)] underline-offset-2"
             >
-              {submitting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <ArrowRight className="h-4 w-4" />
-              )}
-              {submitting
-                ? mode === "signup"
-                  ? "Creating your account…"
-                  : "Signing in…"
-                : mode === "signup"
-                  ? "Create account"
-                  : "Sign in"}
+              {mode === "signup" ? "Sign in" : "Create an account"}
             </button>
-          </form>
-
-          <p className="mt-4 flex items-center gap-1.5 text-[10px] leading-4 text-[#a99c84]">
-            <LockKeyhole className="h-3 w-3 shrink-0" />
-            Passwords are stored as salted scrypt hashes. Your session stays in
-            an HttpOnly cookie on this browser.
           </p>
-        </div>
-
-        <p className="mt-4 text-center text-[11px] text-[#a99c84]">
-          {mode === "signup"
-            ? "Already have an account?"
-            : "New to Handwritten?"}{" "}
-          <button
-            type="button"
-            onClick={() => switchMode(mode === "signup" ? "login" : "signup")}
-            className="font-medium text-[#7c6f58] underline decoration-[#cfc4b0] underline-offset-2 hover:text-[#2b2620]"
-          >
-            {mode === "signup" ? "Sign in" : "Create an account"}
-          </button>
-        </p>
-      </div>
+        </section>
+      </main>
     </div>
   );
 }

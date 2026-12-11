@@ -44,12 +44,12 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
       onClick={toggle}
       aria-label={label}
       title={label}
-      className={`grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] shadow-sm transition-colors hover:bg-[var(--surface-muted)] ${className}`}
+      className={`icon-btn icon-btn-bordered rounded-full ${className}`}
     >
       {theme === "light" ? (
-        <Sun className="h-[18px] w-[18px]" />
+        <Sun className="h-[17px] w-[17px]" />
       ) : (
-        <Moon className="h-[18px] w-[18px]" />
+        <Moon className="h-[17px] w-[17px]" />
       )}
     </button>
   );
