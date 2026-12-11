@@ -51,10 +51,30 @@ export async function capturePaperCanvas(
   await document.fonts.ready;
 
   const { default: html2canvas } = await import("html2canvas");
-  const width = element.offsetWidth;
-  const height = element.offsetHeight;
+
+  // The preview may be scaled down to fit its panel. Capture a clone at the
+  // page's natural size instead, so the export keeps the exact page geometry
+  // and stays sharp. The sheet carries its own font, colour and padding, so the
+  // clone looks the same on its own.
+  const host = document.createElement("div");
+  host.setAttribute("aria-hidden", "true");
+  host.style.cssText =
+    "position:fixed;top:0;left:-20000px;z-index:-1;pointer-events:none;";
+  const clone = element.cloneNode(true) as HTMLElement;
+  clone.style.transform = "none";
+  // The live sheet is sized by its parent (w-full), so give the clone the exact
+  // page width it has in the preview.
+  clone.style.width = `${element.offsetWidth}px`;
+  clone.style.boxSizing = "border-box";
+  clone.style.margin = "0";
+  host.append(clone);
+  document.body.append(host);
+
+  const width = clone.offsetWidth;
+  const height = clone.offsetHeight;
 
   if (!width || !height) {
+    host.remove();
     throw new Error("The page is empty, so there is nothing to export.");
   }
 
@@ -67,26 +87,30 @@ export async function capturePaperCanvas(
     ),
   );
 
-  return html2canvas(element, {
-    backgroundColor: PAPER_COLOR,
-    scale,
-    useCORS: true,
-    logging: false,
-    onclone: (clonedDocument: Document) => {
-      // User fonts live in a <style> injected at runtime; html2canvas builds a
-      // detached document, so copy the @font-face rules across explicitly.
-      const source = document.getElementById(CUSTOM_FONT_STYLE_ID);
+  try {
+    return await html2canvas(clone, {
+      backgroundColor: PAPER_COLOR,
+      scale,
+      useCORS: true,
+      logging: false,
+      onclone: (clonedDocument: Document) => {
+        // User fonts live in a <style> injected at runtime; html2canvas builds
+        // a detached document, so copy the @font-face rules across explicitly.
+        const source = document.getElementById(CUSTOM_FONT_STYLE_ID);
 
-      if (!source?.textContent) {
-        return;
-      }
+        if (!source?.textContent) {
+          return;
+        }
 
-      const clone = clonedDocument.createElement("style");
-      clone.id = CUSTOM_FONT_STYLE_ID;
-      clone.textContent = source.textContent;
-      clonedDocument.head.append(clone);
-    },
-  });
+        const style = clonedDocument.createElement("style");
+        style.id = CUSTOM_FONT_STYLE_ID;
+        style.textContent = source.textContent;
+        clonedDocument.head.append(style);
+      },
+    });
+  } finally {
+    host.remove();
+  }
 }
 
 /** Captures every sheet and stacks them into one tall image, with no gaps. */

@@ -59,7 +59,10 @@ import {
   PAGE_BREAK_META,
   PageBreakSpacing,
 } from "@/lib/page-break-plugin";
-import { measureEditorPageBreaks } from "@/lib/editor-page";
+import {
+  measureEditorPageBreaks,
+  type EditorPageLayout,
+} from "@/lib/editor-page";
 import { cssFontFamily } from "@/lib/fonts";
 import {
   SHAPE_DEFAULTS,
@@ -78,8 +81,8 @@ interface RichEditorProps {
   inkColor: string;
   onChange: (html: string) => void;
   onNotice?: (message: string, type?: "success" | "error" | "info") => void;
-  /** Blocks that start a new sheet, so the preview can break in the same place. */
-  onPageBreaks?: (pageStarts: number[]) => void;
+  /** Page size and breaks, so the preview can show the same pages. */
+  onPageLayout?: (layout: EditorPageLayout) => void;
 }
 
 interface CapturedFormat {
@@ -276,7 +279,7 @@ export function RichEditor({
   inkColor,
   onChange,
   onNotice,
-  onPageBreaks,
+  onPageLayout,
 }: RichEditorProps) {
   const [tab, setTab] = useState<"home" | "insert">("home");
   const [highlightColor, setHighlightColor] = useState("#fde68a");
@@ -287,11 +290,11 @@ export function RichEditor({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const shortcutHandler = useRef<(event: KeyboardEvent) => void>(() => {});
   const pageBreakSignature = useRef("");
-  const pageStartSignature = useRef("");
-  const pageBreakHandler = useRef<(pageStarts: number[]) => void>(() => {});
+  const pageLayoutSignature = useRef("");
+  const pageLayoutHandler = useRef<(layout: EditorPageLayout) => void>(() => {});
 
-  pageBreakHandler.current = (pageStarts: number[]): void => {
-    onPageBreaks?.(pageStarts);
+  pageLayoutHandler.current = (layout: EditorPageLayout): void => {
+    onPageLayout?.(layout);
   };
 
   const editor = useEditor({
@@ -559,11 +562,11 @@ export function RichEditor({
       const result = measureEditorPageBreaks(prose, editor.state.doc);
       setPageCount(result.pages);
 
-      const startsSignature = result.pageStarts.join(",");
+      const layoutSignature = JSON.stringify(result.layout);
 
-      if (startsSignature !== pageStartSignature.current) {
-        pageStartSignature.current = startsSignature;
-        pageBreakHandler.current(result.pageStarts);
+      if (layoutSignature !== pageLayoutSignature.current) {
+        pageLayoutSignature.current = layoutSignature;
+        pageLayoutHandler.current(result.layout);
       }
 
       // Only dispatch when the breaks really changed: the padding is applied

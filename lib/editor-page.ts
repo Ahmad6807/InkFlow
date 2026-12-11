@@ -22,6 +22,34 @@ export interface EditorPageGeometry {
   pad: number;
   gap: number;
   inset: number;
+  /** Full width of one paper, content plus the left and right inset. */
+  pageWidth: number;
+  /** Height of one paper, as painted in the writing area. */
+  pageHeight: number;
+}
+
+/** A block (shapes not counted) that starts a new sheet. */
+export interface FlowBreak {
+  index: number;
+  pad: number;
+}
+
+/**
+ * Everything the rendered pages need to break in the same places as the
+ * writing area: the exact text width, the page height, and which blocks start
+ * a new sheet. Both areas then hold the same blocks on the same page number.
+ */
+export interface EditorPageLayout {
+  contentWidth: number;
+  contentHeight: number;
+  inset: number;
+  pad: number;
+  gap: number;
+  step: number;
+  pageWidth: number;
+  pageHeight: number;
+  pages: number;
+  breaks: FlowBreak[];
 }
 
 export interface EditorPages {
@@ -29,6 +57,7 @@ export interface EditorPages {
   breaks: PageBreak[];
   /** Index of the blocks (shapes not counted) that start a new sheet. */
   pageStarts: number[];
+  layout: EditorPageLayout;
 }
 
 function isShapeHost(element: Element): boolean {
@@ -47,6 +76,8 @@ export function editorPageGeometry(prose: HTMLElement): EditorPageGeometry {
     pad: EDITOR_PAGE_PAD,
     gap: EDITOR_PAGE_GAP,
     inset,
+    pageWidth: contentWidth + inset * 2,
+    pageHeight: contentHeight + EDITOR_PAGE_PAD,
   };
 }
 
@@ -75,7 +106,7 @@ export function measureEditorPageBreaks(
   });
 
   const blocks = Array.from(prose.children);
-  const breaks: PageBreak[] = [];
+  const points: { pos: number; pad: number; index: number }[] = [];
   const pageStarts: number[] = [];
 
   let pageTop = pad;
@@ -116,7 +147,7 @@ export function measureEditorPageBreaks(
       const position = positions[index];
 
       if (push > 0 && position !== undefined) {
-        breaks.push({ pos: position, pad: push });
+        points.push({ pos: position, pad: push, index: currentFlow });
         pageStarts.push(currentFlow);
         shift += push;
         top = nextTop;
@@ -130,7 +161,23 @@ export function measureEditorPageBreaks(
     pages = Math.max(pages, pageOfEnd);
   }
 
-  return { pages, breaks, pageStarts };
+  return {
+    pages,
+    breaks: points,
+    pageStarts,
+    layout: {
+      contentWidth: geometry.contentWidth,
+      contentHeight: geometry.contentHeight,
+      inset: geometry.inset,
+      pad,
+      gap: geometry.gap,
+      step,
+      pageWidth: geometry.pageWidth,
+      pageHeight: geometry.pageHeight,
+      pages,
+      breaks: points.map(({ index, pad: push }) => ({ index, pad: push })),
+    },
+  };
 }
 
 /** The sheet the caret is on (zero based). */

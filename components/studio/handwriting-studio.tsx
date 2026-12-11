@@ -34,6 +34,7 @@ import { PaperPreview } from "@/components/studio/paper-preview";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { api, messageOf } from "@/lib/api-client";
 import { downloadPaperPdf } from "@/lib/export-pdf";
+import type { EditorPageLayout } from "@/lib/editor-page";
 import { downloadPaperPng } from "@/lib/export-png";
 import {
   BUNDLED_FONTS,
@@ -96,7 +97,7 @@ export function HandwritingStudio({ user }: HandwritingStudioProps) {
   const router = useRouter();
   const [content, setContent] = useState("");
   const [previewHtml, setPreviewHtml] = useState("");
-  const [pageStarts, setPageStarts] = useState<number[]>([]);
+  const [pageLayout, setPageLayout] = useState<EditorPageLayout | null>(null);
   const [plainText, setPlainText] = useState("");
   const [editorRevision, setEditorRevision] = useState(0);
   const paperRef = useRef<HTMLDivElement | null>(null);
@@ -289,7 +290,7 @@ export function HandwritingStudio({ user }: HandwritingStudioProps) {
     const handleNewPage = (): void => {
     setContent("");
     setPreviewHtml("");
-    setPageStarts([]);
+    setPageLayout(null);
     setPlainText("");
     setTitle("");
     setActiveDocumentId(null);
@@ -350,7 +351,7 @@ export function HandwritingStudio({ user }: HandwritingStudioProps) {
       setActiveDocumentId(document.id);
       setContent(document.content);
       setPreviewHtml(document.content);
-      setPageStarts([]);
+      setPageLayout(null);
       setPlainText(htmlToPlainText(document.content));
       setEditorRevision((revision) => revision + 1);
       setTitle(document.title);
@@ -603,7 +604,7 @@ export function HandwritingStudio({ user }: HandwritingStudioProps) {
               inkColor={inkColor}
               onChange={handleEditorChange}
               onNotice={(message, type) => showNotice(type ?? "info", message)}
-              onPageBreaks={setPageStarts}
+              onPageLayout={setPageLayout}
             />
           </div>
         </section>
@@ -675,7 +676,7 @@ export function HandwritingStudio({ user }: HandwritingStudioProps) {
                 lineHeight={lineHeight}
                 inkColor={inkColor}
                 paperStyle={paperStyle}
-                pageBreaks={pageStarts}
+                layout={pageLayout}
               />
             </div>
           </div>
