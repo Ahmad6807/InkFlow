@@ -54,9 +54,19 @@ import {
   StyledHeading,
   Subscript,
   Superscript,
-  type ShapeKind,
 } from "@/lib/editor-extensions";
+import {
+  PAGE_BREAK_META,
+  PageBreakSpacing,
+} from "@/lib/page-break-plugin";
+import { measureEditorPageBreaks } from "@/lib/editor-page";
 import { cssFontFamily } from "@/lib/fonts";
+import {
+  SHAPE_DEFAULTS,
+  SHAPE_LIBRARY,
+  shapeSvgMarkup,
+  type ShapeKind,
+} from "@/lib/shapes";
 import type { FontOption } from "@/lib/types";
 
 interface RichEditorProps {
@@ -68,6 +78,8 @@ interface RichEditorProps {
   inkColor: string;
   onChange: (html: string) => void;
   onNotice?: (message: string, type?: "success" | "error" | "info") => void;
+  /** Blocks that start a new sheet, so the preview can break in the same place. */
+  onPageBreaks?: (pageStarts: number[]) => void;
 }
 
 interface CapturedFormat {
@@ -92,6 +104,7 @@ const extensions = [
   Superscript,
   Subscript,
   DocShape,
+  PageBreakSpacing,
   EditorShortcuts,
 ];
 
@@ -263,14 +276,23 @@ export function RichEditor({
   inkColor,
   onChange,
   onNotice,
+  onPageBreaks,
 }: RichEditorProps) {
   const [tab, setTab] = useState<"home" | "insert">("home");
   const [highlightColor, setHighlightColor] = useState("#fde68a");
   const [tableRows, setTableRows] = useState(3);
   const [tableCols, setTableCols] = useState(3);
   const [copiedFormat, setCopiedFormat] = useState<CapturedFormat | null>(null);
+  const [pageCount, setPageCount] = useState(1);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const shortcutHandler = useRef<(event: KeyboardEvent) => void>(() => {});
+  const pageBreakSignature = useRef("");
+  const pageStartSignature = useRef("");
+  const pageBreakHandler = useRef<(pageStarts: number[]) => void>(() => {});
+
+  pageBreakHandler.current = (pageStarts: number[]): void => {
+    onPageBreaks?.(pageStarts);
+  };
 
   const editor = useEditor({
     extensions,
@@ -448,7 +470,46 @@ export function RichEditor({
 
   const insertShape = (shape: ShapeKind): void => {
     editor?.chain().focus().insertDocShape(shape).run();
-    onNotice?.("Shape added — click inside it to type.", "info");
+    onNotice?.(
+      "Shape added — drag the small square to move it, or drag an edge to resize it.",
+      "info",
+    );
+  };
+
+  const updateShape = (attributes: Record<string, unknown>): void => {
+    editor?.chain().focus().updateAttributes("docShape", attributes).run();
+  };
+
+  const deleteShape = (): void => {
+    if (!editor) {
+      return;
+    }
+
+    const { $from } = editor.state.selection;
+
+    for (let depth = $from.depth; depth >= 1; depth -= 1) {
+      const node = $from.node(depth);
+
+      if (node.type.name === "docShape") {
+        const from = $from.before(depth);
+        editor
+          .chain()
+          .focus()
+          .deleteRange({ from, to: from + node.nodeSize })
+          .run();
+        return;
+      }
+    }
+
+    const after = $from.nodeAfter;
+
+    if (after?.type.name === "docShape") {
+      editor
+        .chain()
+        .focus()
+        .deleteRange({ from: $from.pos, to: $from.pos + after.nodeSize })
+        .run();
+    }
   };
 
   shortcutHandler.current = (event: KeyboardEvent): void => {
@@ -479,6 +540,76 @@ export function RichEditor({
     return () => window.removeEventListener("keydown", handler);
   }, []);
 
+  // Word-style page breaks in the writing area: a block that would run off the
+  // bottom of a sheet is pushed to the next sheet, and the sheets are painted
+  // behind the text.
+  useEffect(() => {
+    if (!editor) {
+      return;
+    }
+
+    let frame = 0;
+    let lastWidth = 0;
+
+    const run = (): void => {
+      frame = 0;
+      const prose = editor.view.dom as HTMLElement;
+      lastWidth = Math.round(prose.clientWidth);
+
+      const result = measureEditorPageBreaks(prose, editor.state.doc);
+      setPageCount(result.pages);
+
+      const startsSignature = result.pageStarts.join(",");
+
+      if (startsSignature !== pageStartSignature.current) {
+        pageStartSignature.current = startsSignature;
+        pageBreakHandler.current(result.pageStarts);
+      }
+
+      // Only dispatch when the breaks really changed: the padding is applied
+      // by a decoration, not by writing to the DOM, so typing stays smooth.
+      const signature = JSON.stringify(result.breaks);
+
+      if (signature === pageBreakSignature.current) {
+        return;
+      }
+
+      pageBreakSignature.current = signature;
+      const transaction = editor.state.tr;
+      transaction.setMeta(PAGE_BREAK_META, result.breaks);
+      transaction.setMeta("addToHistory", false);
+      editor.view.dispatch(transaction);
+    };
+
+    const schedule = (): void => {
+      if (frame === 0) {
+        frame = window.requestAnimationFrame(run);
+      }
+    };
+
+    const handleResize = (): void => {
+      const prose = editor.view.dom as HTMLElement;
+
+      if (Math.round(prose.clientWidth) !== lastWidth) {
+        schedule();
+      }
+    };
+
+    const observer = new ResizeObserver(handleResize);
+    observer.observe(editor.view.dom as HTMLElement);
+    editor.on("update", schedule);
+    schedule();
+
+    return () => {
+      observer.disconnect();
+      editor.off("update", schedule);
+
+      if (frame !== 0) {
+        window.cancelAnimationFrame(frame);
+      }
+    };
+  }, [editor]);
+
   if (!editor) {
     return (
       <div className="flex min-h-[300px] items-center justify-center text-xs text-[#a99c84]">
@@ -495,6 +626,25 @@ export function RichEditor({
   const inTable = editor.isActive("table");
   const inList = editor.isActive("bulletList") || editor.isActive("orderedList");
   const highlightActive = editor.isActive("highlight");
+  const shapeSelected = editor.isActive("docShape");
+  const shapeAttributes = editor.getAttributes("docShape") as Record<
+    string,
+    unknown
+  >;
+  const shapeFill =
+    typeof shapeAttributes.fill === "string"
+      ? shapeAttributes.fill
+      : SHAPE_DEFAULTS.fill;
+  const shapeStroke =
+    typeof shapeAttributes.stroke === "string"
+      ? shapeAttributes.stroke
+      : SHAPE_DEFAULTS.stroke;
+  const shapeStrokeWidth =
+    Number(shapeAttributes.strokeWidth) || SHAPE_DEFAULTS.strokeWidth;
+  const shapePage = Math.max(
+    1,
+    Math.round(Number(shapeAttributes.page ?? 0)) + 1,
+  );
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -960,24 +1110,31 @@ export function RichEditor({
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#a0947d]">
-                Shape with text
+                Shapes
               </p>
               <div className="mt-1 flex flex-wrap gap-1">
-                {(
-                  [
-                    { kind: "rectangle", label: "Rectangle" },
-                    { kind: "rounded", label: "Rounded" },
-                    { kind: "ellipse", label: "Ellipse" },
-                  ] as const
-                ).map((shape) => (
+                {SHAPE_LIBRARY.map((shape) => (
                   <button
                     key={shape.kind}
                     type="button"
+                    title={`Insert ${shape.label.toLowerCase()}`}
                     onClick={() => insertShape(shape.kind)}
-                    className="h-8 rounded-lg border border-[#d8cfbd] bg-[#fffdf7] px-2.5 text-[11px] font-medium text-[#4b4336] hover:bg-[#f2ecdf]"
+                    className="inline-flex h-7 items-center gap-1 rounded-md border border-[#d8cfbd] bg-[#fffdf7] px-1.5 text-[10px] font-medium text-[#4b4336] hover:bg-[#f2ecdf]"
                   >
+                    <span
+                      aria-hidden
+                      className="h-3.5 w-4 text-[#3e392f]"
+                      dangerouslySetInnerHTML={{
+                        __html: shapeSvgMarkup({
+                          kind: shape.kind,
+                          fill: "none",
+                          stroke: "currentColor",
+                          strokeWidth: 1.5,
+                        }),
+                      }}
+                    />
                     {shape.label}
                   </button>
                 ))}
@@ -985,10 +1142,102 @@ export function RichEditor({
             </div>
           </div>
 
+          {shapeSelected ? (
+            <div className="flex flex-wrap items-end gap-2 border-t border-[#eee7d9] pt-2">
+              <p className="w-full text-[10px] font-semibold uppercase tracking-[0.1em] text-[#a0947d]">
+                Selected shape
+              </p>
+
+              <label
+                title="Shape fill"
+                className="flex items-center gap-1 text-[10px] text-[#8a7f6c]"
+              >
+                Fill
+                <input
+                  type="color"
+                  value={shapeFill === "none" ? "#ffffff" : shapeFill}
+                  onChange={(event) => updateShape({ fill: event.target.value })}
+                  aria-label="Shape fill"
+                  className="h-6 w-8 cursor-pointer rounded border border-[#ddd4c2] bg-[#fffdf7] p-0.5"
+                />
+              </label>
+
+              <button
+                type="button"
+                onClick={() => updateShape({ fill: "none" })}
+                className="h-7 rounded-md border border-[#ddd4c2] bg-[#fffdf7] px-2 text-[10px] font-medium text-[#5c5345] hover:bg-[#f2ecdf]"
+              >
+                No fill
+              </button>
+
+              <label
+                title="Shape outline colour"
+                className="flex items-center gap-1 text-[10px] text-[#8a7f6c]"
+              >
+                Line
+                <input
+                  type="color"
+                  value={shapeStroke}
+                  onChange={(event) =>
+                    updateShape({ stroke: event.target.value })
+                  }
+                  aria-label="Shape outline colour"
+                  className="h-6 w-8 cursor-pointer rounded border border-[#ddd4c2] bg-[#fffdf7] p-0.5"
+                />
+              </label>
+
+              <label className="flex items-center gap-1 text-[10px] text-[#8a7f6c]">
+                Weight
+                <input
+                  type="range"
+                  min={1}
+                  max={8}
+                  step={1}
+                  value={shapeStrokeWidth}
+                  onChange={(event) =>
+                    updateShape({ strokeWidth: Number(event.target.value) })
+                  }
+                  aria-label="Shape line width"
+                  className="w-16 accent-[#3a4a6b]"
+                />
+              </label>
+
+              <label className="flex items-center gap-1 text-[10px] text-[#8a7f6c]">
+                Page
+                <input
+                  type="number"
+                  min={1}
+                  max={200}
+                  value={shapePage}
+                  onChange={(event) =>
+                    updateShape({
+                      page: Math.max(
+                        0,
+                        Math.round(Number(event.target.value)) - 1,
+                      ),
+                    })
+                  }
+                  aria-label="Shape page"
+                  className="h-7 w-12 rounded-md border border-[#ddd4c2] bg-[#fffdf7] px-1 text-center text-[11px] outline-none focus:border-[#3a4a6b]"
+                />
+              </label>
+
+              <button
+                type="button"
+                onClick={deleteShape}
+                className="inline-flex h-7 items-center gap-1 rounded-md border border-[#e6c9c4] bg-[#fffdf7] px-2 text-[10px] font-medium text-[#a92f20] hover:bg-[#fbedeb]"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Shape
+              </button>
+            </div>
+          ) : null}
+
           <p className="text-[10px] leading-4 text-[#a99c84]">
-            Images are embedded in the page and saved with it. After inserting a
-            shape, click inside it to type. Table tools work while the cursor is
-            in a table.
+            Images are embedded in the page and saved with it. A shape floats
+            over the text: drag the small square to move it, drag an edge to
+            resize it, and click inside it to type. It appears on the page you
+            pick.
           </p>
         </div>
       )}
@@ -1007,7 +1256,8 @@ export function RichEditor({
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#eee7d9] px-3 py-1.5">
         <span className="text-[10px] text-[#a99c84]">
-          Select text, then use the toolbar — or see the shortcuts.
+          {pageCount === 1 ? "1 page" : `${pageCount} pages`} · select text, then
+          use the toolbar.
         </span>
         <details className="relative">
           <summary className="cursor-pointer text-[10px] font-medium text-[#7c6f58] hover:text-[#2b2620]">

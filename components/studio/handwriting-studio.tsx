@@ -96,6 +96,7 @@ export function HandwritingStudio({ user }: HandwritingStudioProps) {
   const router = useRouter();
   const [content, setContent] = useState("");
   const [previewHtml, setPreviewHtml] = useState("");
+  const [pageStarts, setPageStarts] = useState<number[]>([]);
   const [plainText, setPlainText] = useState("");
   const [editorRevision, setEditorRevision] = useState(0);
   const paperRef = useRef<HTMLDivElement | null>(null);
@@ -285,9 +286,10 @@ export function HandwritingStudio({ user }: HandwritingStudioProps) {
 
   const hasContent = hasRichContent(content);
 
-  const handleNewPage = (): void => {
+    const handleNewPage = (): void => {
     setContent("");
     setPreviewHtml("");
+    setPageStarts([]);
     setPlainText("");
     setTitle("");
     setActiveDocumentId(null);
@@ -348,6 +350,7 @@ export function HandwritingStudio({ user }: HandwritingStudioProps) {
       setActiveDocumentId(document.id);
       setContent(document.content);
       setPreviewHtml(document.content);
+      setPageStarts([]);
       setPlainText(htmlToPlainText(document.content));
       setEditorRevision((revision) => revision + 1);
       setTitle(document.title);
@@ -600,6 +603,7 @@ export function HandwritingStudio({ user }: HandwritingStudioProps) {
               inkColor={inkColor}
               onChange={handleEditorChange}
               onNotice={(message, type) => showNotice(type ?? "info", message)}
+              onPageBreaks={setPageStarts}
             />
           </div>
         </section>
@@ -671,6 +675,7 @@ export function HandwritingStudio({ user }: HandwritingStudioProps) {
                 lineHeight={lineHeight}
                 inkColor={inkColor}
                 paperStyle={paperStyle}
+                pageBreaks={pageStarts}
               />
             </div>
           </div>

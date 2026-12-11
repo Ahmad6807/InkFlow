@@ -27,6 +27,15 @@ function toBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   });
 }
 
+/** The rendered sheets of the preview. Falls back to the element itself. */
+export function paperPageElements(root: HTMLElement): HTMLElement[] {
+  const pages = Array.from(
+    root.querySelectorAll<HTMLElement>("[data-paper-page]"),
+  );
+
+  return pages.length > 0 ? pages : [root];
+}
+
 /**
  * Captures the live DOM page with html2canvas so the result matches what the
  * user sees, including tables, images, custom fonts and shapes. The export
@@ -80,12 +89,53 @@ export async function capturePaperCanvas(
   });
 }
 
-/** Downloads the rendered page as a PNG. */
+/** Captures every sheet and stacks them into one tall image, with no gaps. */
+export async function captureDocumentCanvas(
+  root: HTMLElement,
+): Promise<HTMLCanvasElement> {
+  const pages = paperPageElements(root);
+
+  if (pages.length === 1) {
+    return capturePaperCanvas(pages[0]);
+  }
+
+  const captures: HTMLCanvasElement[] = [];
+
+  for (const page of pages) {
+    captures.push(await capturePaperCanvas(page));
+  }
+
+  const width = Math.max(...captures.map((canvas) => canvas.width));
+  const height = captures.reduce((sum, canvas) => sum + canvas.height, 0);
+  const combined = document.createElement("canvas");
+  combined.width = width;
+  combined.height = height;
+
+  const context = combined.getContext("2d");
+
+  if (!context) {
+    throw new Error("The image could not be created.");
+  }
+
+  context.fillStyle = PAPER_COLOR;
+  context.fillRect(0, 0, width, height);
+
+  let offset = 0;
+
+  for (const canvas of captures) {
+    context.drawImage(canvas, 0, offset);
+    offset += canvas.height;
+  }
+
+  return combined;
+}
+
+/** Downloads the rendered sheets as one PNG. */
 export async function downloadPaperPng(
   element: HTMLElement,
   title: string,
 ): Promise<void> {
-  const canvas = await capturePaperCanvas(element);
+  const canvas = await captureDocumentCanvas(element);
   const blob = await toBlob(canvas);
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

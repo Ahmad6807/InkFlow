@@ -1,11 +1,20 @@
 import { Extension, Mark, Node, mergeAttributes, type Editor } from "@tiptap/core";
 import { Heading } from "@tiptap/extension-heading";
 
+import { DocShapeView } from "./doc-shape-view";
+import { editorPageAtPos } from "./editor-page";
+import {
+  SHAPE_DEFAULTS,
+  defaultSizeFor,
+  isShapeKind,
+  type ShapeKind,
+} from "./shapes";
+
 /**
  * Small custom Tiptap extensions used by the rich editor:
  *  - headings with a `variant` (Title / Subtitle) attribute
  *  - superscript and subscript marks
- *  - a "doc shape" block that can contain editable text
+ *  - a floating "doc shape" that can contain editable text
  *  - keyboard shortcuts for the actions the toolbar exposes
  */
 
@@ -47,31 +56,112 @@ export const Subscript = Mark.create({
   },
 });
 
-export type ShapeKind = "rectangle" | "rounded" | "ellipse";
+export type { ShapeKind };
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     docShape: {
-      insertDocShape: (shape: ShapeKind) => ReturnType;
+      insertDocShape: (shape: ShapeKind, page?: number) => ReturnType;
     };
   }
 }
 
+function readNumber(
+  element: HTMLElement,
+  name: string,
+  fallback: number,
+): number {
+  const value = Number.parseFloat(String(element.getAttribute(name) ?? ""));
+
+  return Number.isFinite(value) ? value : fallback;
+}
+
+/**
+ * A shape that floats over the page. It is stored as a page number plus
+ * percentages of the text area, so the same shape lands on the same spot on the
+ * A4 preview and in the PDF.
+ */
 export const DocShape = Node.create({
   name: "docShape",
   group: "block",
   content: "block+",
   defining: true,
+  isolating: true,
 
   addAttributes() {
     return {
       shape: {
         default: "rectangle" as ShapeKind,
-        parseHTML: (element: HTMLElement) =>
-          (element.getAttribute("data-doc-shape") as ShapeKind | null) ??
-          "rectangle",
+        parseHTML: (element: HTMLElement) => {
+          const value = element.getAttribute("data-doc-shape");
+          return isShapeKind(value) ? value : "rectangle";
+        },
         renderHTML: (attributes: Record<string, unknown>) => ({
           "data-doc-shape": attributes.shape,
+        }),
+      },
+      x: {
+        default: SHAPE_DEFAULTS.x,
+        parseHTML: (element: HTMLElement) =>
+          readNumber(element, "data-x", SHAPE_DEFAULTS.x),
+        renderHTML: (attributes: Record<string, unknown>) => ({
+          "data-x": attributes.x,
+        }),
+      },
+      y: {
+        default: SHAPE_DEFAULTS.y,
+        parseHTML: (element: HTMLElement) =>
+          readNumber(element, "data-y", SHAPE_DEFAULTS.y),
+        renderHTML: (attributes: Record<string, unknown>) => ({
+          "data-y": attributes.y,
+        }),
+      },
+      w: {
+        default: SHAPE_DEFAULTS.w,
+        parseHTML: (element: HTMLElement) =>
+          readNumber(element, "data-w", SHAPE_DEFAULTS.w),
+        renderHTML: (attributes: Record<string, unknown>) => ({
+          "data-w": attributes.w,
+        }),
+      },
+      h: {
+        default: SHAPE_DEFAULTS.h,
+        parseHTML: (element: HTMLElement) =>
+          readNumber(element, "data-h", SHAPE_DEFAULTS.h),
+        renderHTML: (attributes: Record<string, unknown>) => ({
+          "data-h": attributes.h,
+        }),
+      },
+      page: {
+        default: 0,
+        parseHTML: (element: HTMLElement) =>
+          Math.max(0, Math.round(readNumber(element, "data-page", 0))),
+        renderHTML: (attributes: Record<string, unknown>) => ({
+          "data-page": attributes.page,
+        }),
+      },
+      fill: {
+        default: SHAPE_DEFAULTS.fill,
+        parseHTML: (element: HTMLElement) =>
+          element.getAttribute("data-fill") ?? SHAPE_DEFAULTS.fill,
+        renderHTML: (attributes: Record<string, unknown>) => ({
+          "data-fill": attributes.fill,
+        }),
+      },
+      stroke: {
+        default: SHAPE_DEFAULTS.stroke,
+        parseHTML: (element: HTMLElement) =>
+          element.getAttribute("data-stroke") ?? SHAPE_DEFAULTS.stroke,
+        renderHTML: (attributes: Record<string, unknown>) => ({
+          "data-stroke": attributes.stroke,
+        }),
+      },
+      strokeWidth: {
+        default: SHAPE_DEFAULTS.strokeWidth,
+        parseHTML: (element: HTMLElement) =>
+          readNumber(element, "data-stroke-width", SHAPE_DEFAULTS.strokeWidth),
+        renderHTML: (attributes: Record<string, unknown>) => ({
+          "data-stroke-width": attributes.strokeWidth,
         }),
       },
     };
@@ -89,18 +179,32 @@ export const DocShape = Node.create({
     ];
   },
 
+  addNodeView() {
+    return ({ node, view, getPos }) =>
+      new DocShapeView({
+        node,
+        view,
+        getPos: getPos as () => number | undefined,
+      });
+  },
+
   addCommands() {
     return {
       insertDocShape:
-        (shape: ShapeKind) =>
-        ({ chain }) =>
-          chain()
+        (shape: ShapeKind, page?: number) =>
+        ({ chain, editor }) => {
+          const size = defaultSizeFor(shape);
+          const pageIndex =
+            page ?? editorPageAtPos(editor.view, editor.state.selection.from);
+
+          return chain()
             .insertContent({
               type: this.name,
-              attrs: { shape },
+              attrs: { shape, page: pageIndex, ...size },
               content: [{ type: "paragraph" }],
             })
-            .run(),
+            .run();
+        },
     };
   },
 });
