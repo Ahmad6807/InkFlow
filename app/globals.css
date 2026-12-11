@@ -625,7 +625,10 @@ select.ui-field {
 
 .paper-sheet {
   border-radius: 2px;
-  background-color: var(--paper, #ffffff);
+  /* The paper is always white, even in dark mode. Force a light color scheme
+     so the browser (and html2canvas) never paints it with dark defaults. */
+  color-scheme: light;
+  background-color: #ffffff !important;
   box-shadow: var(--shadow-sheet);
 }
 
@@ -779,6 +782,7 @@ select.ui-field {
    always a whole page tall, so the user can click anywhere on it, and it stays
    white in both themes with dark ink so the writing is always visible. */
 .doc-editor .tiptap {
+  color-scheme: light;
   position: relative;
   min-height: max(
     100%,
@@ -789,8 +793,8 @@ select.ui-field {
   background-color: var(--desk);
   background-image: linear-gradient(
     to bottom,
-    var(--paper, #ffffff) 0,
-    var(--paper, #ffffff) calc((var(--page-top, 600) - var(--page-gap, 22)) * 1px),
+    #ffffff 0,
+    #ffffff calc((var(--page-top, 600) - var(--page-gap, 22)) * 1px),
     transparent calc((var(--page-top, 600) - var(--page-gap, 22)) * 1px),
     transparent calc(var(--page-top, 600) * 1px)
   );

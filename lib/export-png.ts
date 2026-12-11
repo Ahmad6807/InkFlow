@@ -59,7 +59,7 @@ export async function capturePaperCanvas(
   const host = document.createElement("div");
   host.setAttribute("aria-hidden", "true");
   host.style.cssText =
-    "position:fixed;top:0;left:-20000px;z-index:-1;pointer-events:none;";
+    "position:fixed;top:0;left:-20000px;z-index:-1;pointer-events:none;color-scheme:light;";
   const clone = element.cloneNode(true) as HTMLElement;
   clone.style.transform = "none";
   // The live sheet is sized by its parent (w-full), so give the clone the exact
@@ -67,6 +67,7 @@ export async function capturePaperCanvas(
   clone.style.width = `${element.offsetWidth}px`;
   clone.style.boxSizing = "border-box";
   clone.style.margin = "0";
+  clone.style.colorScheme = "light";
   host.append(clone);
   document.body.append(host);
 
