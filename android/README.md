@@ -62,8 +62,89 @@ Signing material is never committed. The build reads it from
 With no details the build makes an unsigned APK, so a fresh clone still
 compiles.
 
-For a local signed build, put your own keystore in `android/release/` and write
-`android/release/keystore.properties`:
+### Step 1: make a new keystore
+
+The old key was published by accident. Make a new one and never reuse the old
+file.
+
+```bash
+cd android/release
+keytool -genkeypair -v \
+  -keystore keystore.jks \
+  -alias handwritten \
+  -keyalg RSA -keysize 4096 -validity 10000 \
+  -storetype JKS
+```
+
+`keytool` comes with JDK 17. If the shell says `command not found`, use the full
+path: `"$JAVA_HOME/bin/keytool"`, or on Windows
+`"C:/Program Files/Android/Android Studio/jbr/bin/keytool.exe"`.
+
+The command asks for a store password and a key password. Use two long random
+passwords and keep them in a password manager. It also asks for your name and
+organisation. Those answers only show inside the certificate.
+
+Git ignores `android/release/keystore.jks`, so `git status` stays clean.
+
+### Step 2: turn the keystore into base64 text
+
+A GitHub secret holds text, not a file. Encode the `.jks` file. The result must
+be one line.
+
+Git Bash:
+
+```bash
+cd android/release
+base64 -w0 keystore.jks > keystore.jks.b64
+```
+
+PowerShell:
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("keystore.jks")) |
+  Set-Content -NoNewline keystore.jks.b64
+```
+
+This file is git-ignored too. Delete it after step 3.
+
+### Step 3: add the four repository secrets
+
+Open the repository on GitHub, then **Settings → Secrets and variables →
+Actions → New repository secret**. Add these four names. The names must match
+exactly, including upper case.
+
+| Secret name | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | everything inside `keystore.jks.b64`, on one line |
+| `ANDROID_STORE_PASSWORD` | the store password from step 1 |
+| `ANDROID_KEY_ALIAS` | `handwritten` |
+| `ANDROID_KEY_PASSWORD` | the key password from step 1 |
+
+With GitHub CLI you can do the same:
+
+```bash
+gh secret set ANDROID_KEYSTORE_BASE64 < android/release/keystore.jks.b64
+gh secret set ANDROID_STORE_PASSWORD     # then type the password
+gh secret set ANDROID_KEY_ALIAS --body handwritten
+gh secret set ANDROID_KEY_PASSWORD       # then type the password
+```
+
+### Step 4: run the workflow
+
+**Actions → Android APK → Run workflow**. The workflow stops with an error when
+`ANDROID_KEYSTORE_BASE64` is empty, so it never publishes an unsigned APK. It
+attaches `Handwritten-1.0.apk` to the `android-v1.0` release.
+
+Check the signature:
+
+```bash
+apksigner verify --print-certs Handwritten-1.0.apk
+```
+
+### A local signed build
+
+Put the keystore in `android/release/` and write
+`android/release/keystore.properties` (git-ignored):
 
 ```properties
 storeFile=release/keystore.jks
@@ -72,9 +153,10 @@ keyAlias=handwritten
 keyPassword=...
 ```
 
-On CI the `Android APK` workflow rebuilds the keystore from repository secrets:
-`ANDROID_KEYSTORE_BASE64` (the `.jks` file, base64), `ANDROID_STORE_PASSWORD`,
-`ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`.
+### The new key has a new signature
+
+Android installs an update only when the signature matches. People with the old
+`android-v1.0` APK must uninstall it before they install the new build.
 
 ## Layout
 

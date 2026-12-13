@@ -51,6 +51,7 @@ screenshots/
 /android/release/keystore.jks
 /android/release/keystore.properties
 /android/release/keystore.txt
+/android/release/keystore.jks.b64
 /android/local.properties
 
 # local databases
