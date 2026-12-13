@@ -45,11 +45,36 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties
 gradle assembleRelease        # or: gradle wrapper, then ./gradlew assembleRelease
 ```
 
-The signed APK is at `app/build/outputs/apk/release/app-release.apk`. It is
-signed with `release/keystore.jks` (alias `handwritten`), and the passwords are
-in `release/keystore.properties` and `release/keystore.txt`. Those three files
-are committed so the build works without extra setup — keep them if you keep
-publishing updates with the same signature.
+The APK is at `app/build/outputs/apk/release/app-release.apk`.
+
+## Signing
+
+Signing material is never committed. The build reads it from
+`release/keystore.properties` (git-ignored) or from these environment variables:
+
+| Setting | Property | Variable |
+| --- | --- | --- |
+| Keystore file | `storeFile` | `ANDROID_KEYSTORE_FILE` |
+| Store password | `storePassword` | `ANDROID_STORE_PASSWORD` |
+| Key alias | `keyAlias` | `ANDROID_KEY_ALIAS` |
+| Key password | `keyPassword` | `ANDROID_KEY_PASSWORD` |
+
+With no details the build makes an unsigned APK, so a fresh clone still
+compiles.
+
+For a local signed build, put your own keystore in `android/release/` and write
+`android/release/keystore.properties`:
+
+```properties
+storeFile=release/keystore.jks
+storePassword=...
+keyAlias=handwritten
+keyPassword=...
+```
+
+On CI the `Android APK` workflow rebuilds the keystore from repository secrets:
+`ANDROID_KEYSTORE_BASE64` (the `.jks` file, base64), `ANDROID_STORE_PASSWORD`,
+`ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`.
 
 ## Layout
 

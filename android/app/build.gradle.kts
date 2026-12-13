@@ -5,14 +5,27 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// Signing details live next to the keystore. Without that file the release
-// build is simply unsigned, so a fresh clone still compiles.
+// Signing details are never committed. They come from the environment (CI)
+// or from a git-ignored release/keystore.properties on a local machine.
+// Without them the release build is simply unsigned, so a fresh clone still
+// compiles.
 val keystorePropertiesFile = rootProject.file("release/keystore.properties")
 val keystoreProperties = Properties().apply {
     if (keystorePropertiesFile.exists()) {
         keystorePropertiesFile.inputStream().use { load(it) }
     }
 }
+
+fun signingValue(property: String, environment: String): String? =
+    keystoreProperties.getProperty(property)?.takeIf { it.isNotBlank() }
+        ?: System.getenv(environment)?.takeIf { it.isNotBlank() }
+
+val storeFilePath = signingValue("storeFile", "ANDROID_KEYSTORE_FILE")
+val storePasswordValue = signingValue("storePassword", "ANDROID_STORE_PASSWORD")
+val keyAliasValue = signingValue("keyAlias", "ANDROID_KEY_ALIAS")
+val keyPasswordValue = signingValue("keyPassword", "ANDROID_KEY_PASSWORD")
+val hasSigningDetails = listOf(storeFilePath, storePasswordValue, keyAliasValue, keyPasswordValue)
+    .all { it != null }
 
 android {
     namespace = "com.ahmad6807.handwritten"
@@ -27,12 +40,12 @@ android {
     }
 
     signingConfigs {
-        if (keystoreProperties.isNotEmpty()) {
+        if (hasSigningDetails) {
             create("release") {
-                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
-                storePassword = keystoreProperties.getProperty("storePassword")
-                keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = rootProject.file(storeFilePath!!)
+                storePassword = storePasswordValue
+                keyAlias = keyAliasValue
+                keyPassword = keyPasswordValue
             }
         }
     }

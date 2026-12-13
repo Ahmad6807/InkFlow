@@ -47,6 +47,12 @@ dev.log
 dev.pid
 screenshots/
 
+# Android signing material — never commit the keystore or its passwords
+/android/release/keystore.jks
+/android/release/keystore.properties
+/android/release/keystore.txt
+/android/local.properties
+
 # local databases
 *.db
 *.db-journal
