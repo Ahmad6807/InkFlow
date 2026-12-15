@@ -1,6 +1,12 @@
 import * as opentype from "opentype.js";
 
 import {
+  DRAWN_SPACING,
+  MIN_SPACE_ADVANCE_UNITS,
+  clampLetterGap,
+  clampWordGap,
+} from "./font-spacing";
+import {
   BASELINE_Y,
   type StrokeMap,
   type StrokePoint,
@@ -19,6 +25,10 @@ import {
  *   3. Round caps (circles) at the ends make the ribbon look like a pen tip.
  *   4. Coordinates are scaled into font units (4 units per canvas pixel) with
  *      the baseline at 0, so all letters share one baseline.
+ *   5. Every glyph is shifted so its ink starts at the left edge of the glyph,
+ *      and its advance width is the ink width plus the Spacer letter gap. Where
+ *      the letter was drawn on the canvas no longer pushes the next letter
+ *      away, so a word reads as a word.
  *
  * Contours are all wound the same way, so overlapping strokes fill instead of
  * punching holes (TrueType uses the non-zero winding rule).
@@ -28,10 +38,18 @@ const UNITS_PER_PX = 4;
 const UNITS_PER_EM = 1000;
 const ASCENDER = 880;
 const DESCENDER = -220;
-const SPACE_ADVANCE = 240;
-const MIN_ADVANCE = 160;
+const MIN_ADVANCE = 80;
 const MAX_ADVANCE = 1400;
-const SIDE_BEARING = 50;
+const MAX_SPACE_ADVANCE = 1200;
+/** Space kept at the left and right edge of every glyph, in font units. */
+const SIDE_BEARING = 20;
+
+export interface CompileOptions {
+  /** Spacer letter gap, in em. Negative closes the gap between letters. */
+  letterGap?: number;
+  /** Spacer word gap, in em. Sets the advance of the space character. */
+  wordGap?: number;
+}
 
 type UnitPoint = { x: number; y: number; w: number };
 
@@ -181,15 +199,23 @@ function addCircle(path: opentype.Path, centre: UnitPoint, radius: number): void
 
 function strokeToContours(stroke: StrokePoint[]): {
   contours: UnitPoint[][];
+  minX: number;
   maxX: number;
 } {
   const smoothed = resample(smooth(stroke)).map(toUnits);
-  const maxX = smoothed.reduce((max, point) => Math.max(max, point.x + point.w / 2), 0);
+  let minX = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+
+  for (const point of smoothed) {
+    minX = Math.min(minX, point.x - point.w / 2);
+    maxX = Math.max(maxX, point.x + point.w / 2);
+  }
 
   if (smoothed.length === 1) {
     const radius = smoothed[0].w / 2;
     return {
       contours: [circlePoints(smoothed[0], radius)],
+      minX: smoothed[0].x - radius,
       maxX: smoothed[0].x + radius,
     };
   }
@@ -225,7 +251,7 @@ function strokeToContours(stroke: StrokePoint[]): {
     circlePoints(smoothed[smoothed.length - 1], smoothed[smoothed.length - 1].w / 2),
   );
 
-  return { contours, maxX };
+  return { contours, minX, maxX };
 }
 
 function circlePoints(centre: UnitPoint, radius: number): UnitPoint[] {
@@ -254,7 +280,23 @@ function glyphName(character: string): string {
  * Throws a plain `Error` with a user-readable message when nothing usable is
  * present, so the API route can return a clear 400.
  */
-export function compileFont(familyName: string, strokes: StrokeMap): Uint8Array {
+export function compileFont(
+  familyName: string,
+  strokes: StrokeMap,
+  options: CompileOptions = {},
+): Uint8Array {
+  const letterGap = clampLetterGap(options.letterGap, DRAWN_SPACING.letterGap);
+  const wordGap = clampWordGap(options.wordGap, DRAWN_SPACING.wordGap);
+  const letterGapUnits = Math.round(letterGap * UNITS_PER_EM);
+  // The space never closes: a drawn font keeps a minimum word gap.
+  const spaceAdvance = Math.min(
+    MAX_SPACE_ADVANCE,
+    Math.max(
+      MIN_SPACE_ADVANCE_UNITS,
+      Math.round(wordGap * UNITS_PER_EM),
+    ),
+  );
+
   const glyphs: opentype.Glyph[] = [
     new opentype.Glyph({
       name: ".notdef",
@@ -265,7 +307,7 @@ export function compileFont(familyName: string, strokes: StrokeMap): Uint8Array 
     new opentype.Glyph({
       name: "space",
       unicode: 32,
-      advanceWidth: SPACE_ADVANCE,
+      advanceWidth: spaceAdvance,
       path: new opentype.Path(),
     }),
   ];
@@ -278,20 +320,35 @@ export function compileFont(familyName: string, strokes: StrokeMap): Uint8Array 
     }
 
     const path = new opentype.Path();
-    let maxX = 0;
+    const contours: UnitPoint[][] = [];
+    let minX = Number.POSITIVE_INFINITY;
+    let maxX = Number.NEGATIVE_INFINITY;
 
     for (const stroke of strokeList) {
-      const { contours, maxX: strokeMax } = strokeToContours(stroke);
+      const result = strokeToContours(stroke);
 
-      for (const contour of contours) {
-        addContour(path, contour);
-      }
-
-      maxX = Math.max(maxX, strokeMax);
+      contours.push(...result.contours);
+      minX = Math.min(minX, result.minX);
+      maxX = Math.max(maxX, result.maxX);
     }
 
+    // Put the left edge of the ink at the start of the glyph, so the advance
+    // width depends on how wide the letter is, not on where it was drawn.
+    const shift = SIDE_BEARING - minX;
+
+    for (const contour of contours) {
+      addContour(
+        path,
+        contour.map((point) => ({ x: point.x + shift, y: point.y, w: point.w })),
+      );
+    }
+
+    const inkWidth = maxX - minX;
     const advanceWidth = Math.round(
-      Math.min(MAX_ADVANCE, Math.max(MIN_ADVANCE, maxX + SIDE_BEARING)),
+      Math.min(
+        MAX_ADVANCE,
+        Math.max(MIN_ADVANCE, inkWidth + SIDE_BEARING * 2 + letterGapUnits),
+      ),
     );
 
     glyphs.push(

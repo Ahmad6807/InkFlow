@@ -20,10 +20,13 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   let response: Response;
 
   try {
+    const isFormData =
+      typeof FormData !== "undefined" && init?.body instanceof FormData;
+
     response = await fetch(url, {
       ...init,
       headers: {
-        ...(init?.body ? { "Content-Type": "application/json" } : {}),
+        ...(init?.body && !isFormData ? { "Content-Type": "application/json" } : {}),
         ...init?.headers,
       },
       cache: "no-store",
@@ -68,10 +71,25 @@ export const api = {
   async createFont(
     name: string,
     strokes: unknown,
+    spacing?: { letterGap: number; wordGap: number },
   ): Promise<{ font: StoredFont }> {
     return request<{ font: StoredFont }>("/api/fonts", {
       method: "POST",
-      body: JSON.stringify({ name, strokes }),
+      body: JSON.stringify({ name, strokes, ...spacing }),
+    });
+  },
+
+  async uploadFont(
+    name: string,
+    file: File,
+  ): Promise<{ font: StoredFont }> {
+    const body = new FormData();
+    body.append("name", name);
+    body.append("file", file);
+
+    return request<{ font: StoredFont }>("/api/fonts/upload", {
+      method: "POST",
+      body,
     });
   },
 
@@ -81,7 +99,12 @@ export const api = {
 
   async updateFont(
     id: string,
-    input: { name?: string; strokes?: unknown },
+    input: {
+      name?: string;
+      strokes?: unknown;
+      letterGap?: number;
+      wordGap?: number;
+    },
   ): Promise<{ font: StoredFont }> {
     return request<{ font: StoredFont }>(`/api/fonts/${id}`, {
       method: "PATCH",

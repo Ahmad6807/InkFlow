@@ -27,6 +27,8 @@ interface PaperPreviewProps {
   lineHeight: number;
   inkColor: string;
   paperStyle: PaperStyle;
+  /** Spacer for an uploaded font (em). Drawn fonts carry it in the file. */
+  spacing?: { letterGap: number; wordGap: number } | null;
   /**
    * Page size and breaks measured by the writing area. The rendered sheets use
    * the same width and the same blocks per page, so page N holds exactly what
@@ -118,6 +120,7 @@ export function PaperPreview({
   lineHeight,
   inkColor,
   paperStyle,
+  spacing = null,
   layout = null,
 }: PaperPreviewProps) {
   const frameRef = useRef<HTMLDivElement | null>(null);
@@ -242,6 +245,12 @@ export function PaperPreview({
                     fontFamily: cssFontFamily(fontFamily),
                     fontSize: `${fontSize}px`,
                     lineHeight,
+                    ...(spacing
+                      ? {
+                          letterSpacing: `${spacing.letterGap}em`,
+                          wordSpacing: `${spacing.wordGap}em`,
+                        }
+                      : {}),
                     backgroundImage: background.backgroundImage,
                     backgroundPosition: background.backgroundPosition,
                   }}

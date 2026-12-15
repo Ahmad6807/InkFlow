@@ -1,13 +1,26 @@
 import { requireUser } from "@/lib/auth";
 import { compileFont } from "@/lib/font-builder";
 import { prisma } from "@/lib/db";
+import { clampLetterGap, clampWordGap } from "@/lib/font-spacing";
 import { sanitizeStrokes, validateFontName, type StrokeMap } from "@/lib/glyph-set";
 import { json, jsonError, readJsonBody } from "@/lib/http";
 import { summarizeFont } from "@/lib/types";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
-/** GET /api/fonts/:id — the editable source (strokes) for the font builder. */
+const FONT_SELECT = {
+  id: true,
+  name: true,
+  glyphCount: true,
+  createdAt: true,
+  updatedAt: true,
+  source: true,
+  format: true,
+  letterGap: true,
+  wordGap: true,
+} as const;
+
+/** GET /api/fonts/:id — the editable source (strokes + Spacer) for the builder. */
 export async function GET(
   _request: Request,
   context: RouteContext,
@@ -23,12 +36,8 @@ export async function GET(
   const font = await prisma.font.findFirst({
     where: { id, userId: auth.user.id },
     select: {
-      id: true,
-      name: true,
+      ...FONT_SELECT,
       strokes: true,
-      glyphCount: true,
-      createdAt: true,
-      updatedAt: true,
     },
   });
 
@@ -38,14 +47,16 @@ export async function GET(
 
   let strokes: StrokeMap = {};
 
-  try {
-    const parsed = JSON.parse(font.strokes);
-    const sanitized = sanitizeStrokes(parsed);
-    if (sanitized.ok) {
-      strokes = sanitized.strokes;
+  if (font.source !== "uploaded") {
+    try {
+      const parsed = JSON.parse(font.strokes);
+      const sanitized = sanitizeStrokes(parsed);
+      if (sanitized.ok) {
+        strokes = sanitized.strokes;
+      }
+    } catch {
+      return jsonError("This font's stroke data is unreadable.", 500);
     }
-  } catch {
-    return jsonError("This font's stroke data is unreadable.", 500);
   }
 
   return json({
@@ -57,8 +68,10 @@ export async function GET(
 }
 
 /**
- * PATCH /api/fonts/:id — rename and/or redraw glyphs. The TTF is rebuilt so the
- * change is immediately visible everywhere the font is used.
+ * PATCH /api/fonts/:id — rename, redraw glyphs and/or change the Spacer gaps.
+ * For a drawn font the TTF is rebuilt, so the change is immediately visible
+ * everywhere the font is used. For an uploaded font the file is kept as it is,
+ * and the gaps are applied as CSS in the editor and preview.
  */
 export async function PATCH(
   request: Request,
@@ -78,15 +91,36 @@ export async function PATCH(
     return jsonError("Invalid request body.");
   }
 
-  const payload = body as { name?: unknown; strokes?: unknown };
+  const payload = body as {
+    name?: unknown;
+    strokes?: unknown;
+    letterGap?: unknown;
+    wordGap?: unknown;
+  };
 
   const current = await prisma.font.findFirst({
     where: { id, userId },
-    select: { id: true, name: true, nameKey: true, strokes: true },
+    select: {
+      id: true,
+      name: true,
+      nameKey: true,
+      strokes: true,
+      source: true,
+      letterGap: true,
+      wordGap: true,
+    },
   });
 
   if (!current) {
     return jsonError("That font could not be found.", 404);
+  }
+
+  const isUploaded = current.source === "uploaded";
+
+  if (isUploaded && payload.strokes !== undefined) {
+    return jsonError(
+      "An uploaded font cannot be redrawn. Change the Spacer or upload another file.",
+    );
   }
 
   let name = current.name;
@@ -116,6 +150,9 @@ export async function PATCH(
     nameKey = validated.nameKey;
   }
 
+  const letterGap = clampLetterGap(payload.letterGap, current.letterGap);
+  const wordGap = clampWordGap(payload.wordGap, current.wordGap);
+
   let strokesJson = current.strokes;
   let glyphCount: number | null = null;
 
@@ -129,32 +166,34 @@ export async function PATCH(
     glyphCount = sanitized.glyphCount;
   }
 
-  let strokes: StrokeMap;
+  let ttf: Uint8Array | null = null;
 
-  try {
-    const parsed = JSON.parse(strokesJson);
-    const sanitized = sanitizeStrokes(parsed);
+  if (!isUploaded) {
+    let strokes: StrokeMap;
 
-    if (!sanitized.ok) {
-      return jsonError(sanitized.error);
+    try {
+      const parsed = JSON.parse(strokesJson);
+      const sanitized = sanitizeStrokes(parsed);
+
+      if (!sanitized.ok) {
+        return jsonError(sanitized.error);
+      }
+
+      strokes = sanitized.strokes;
+      glyphCount = sanitized.glyphCount;
+    } catch {
+      return jsonError("This font's stroke data is unreadable.", 500);
     }
 
-    strokes = sanitized.strokes;
-    glyphCount = sanitized.glyphCount;
-  } catch {
-    return jsonError("This font's stroke data is unreadable.", 500);
-  }
-
-  let ttf: Uint8Array;
-
-  try {
-    ttf = compileFont(name, strokes);
-  } catch (error) {
-    console.error("Font rebuild failed:", error);
-    return jsonError(
-      "The font could not be rebuilt. Try drawing with fewer or shorter strokes.",
-      500,
-    );
+    try {
+      ttf = compileFont(name, strokes, { letterGap, wordGap });
+    } catch (error) {
+      console.error("Font rebuild failed:", error);
+      return jsonError(
+        "The font could not be rebuilt. Try drawing with fewer or shorter strokes.",
+        500,
+      );
+    }
   }
 
   try {
@@ -164,16 +203,12 @@ export async function PATCH(
         name,
         nameKey,
         strokes: strokesJson,
-        ttf: Buffer.from(ttf),
+        letterGap,
+        wordGap,
         ...(glyphCount === null ? {} : { glyphCount }),
+        ...(ttf === null ? {} : { ttf: Buffer.from(ttf) }),
       },
-      select: {
-        id: true,
-        name: true,
-        glyphCount: true,
-        createdAt: true,
-        updatedAt: true,
-      },
+      select: FONT_SELECT,
     });
 
     // Saved pages show a font-name snapshot; keep it in sync after a rename.

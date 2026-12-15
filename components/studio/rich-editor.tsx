@@ -79,6 +79,8 @@ interface RichEditorProps {
   baseFontSize: number;
   baseLineHeight: number;
   inkColor: string;
+  /** Spacer for an uploaded font (em). Drawn fonts carry it in the file. */
+  spacing?: { letterGap: number; wordGap: number } | null;
   onChange: (html: string) => void;
   onNotice?: (message: string, type?: "success" | "error" | "info") => void;
   /** Page size and breaks, so the preview can show the same pages. */
@@ -277,6 +279,7 @@ export function RichEditor({
   baseFontSize,
   baseLineHeight,
   inkColor,
+  spacing = null,
   onChange,
   onNotice,
   onPageLayout,
@@ -1254,6 +1257,12 @@ export function RichEditor({
           // The writing area is white paper in both themes, so the text uses the
           // ink colour, never the theme text colour (white ink on white paper).
           color: inkColor,
+          ...(spacing
+            ? {
+                letterSpacing: `${spacing.letterGap}em`,
+                wordSpacing: `${spacing.wordGap}em`,
+              }
+            : {}),
         }}
       >
         <EditorContent editor={editor} />

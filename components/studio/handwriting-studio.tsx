@@ -37,6 +37,14 @@ import { downloadPaperPdf } from "@/lib/export-pdf";
 import type { EditorPageLayout } from "@/lib/editor-page";
 import { downloadPaperPng } from "@/lib/export-png";
 import {
+  DRAWN_SPACING,
+  LETTER_GAP_RANGE,
+  WORD_GAP_RANGE,
+  clampLetterGap,
+  clampWordGap,
+  defaultSpacingFor,
+} from "@/lib/font-spacing";
+import {
   BUNDLED_FONTS,
   DEFAULT_FONT_KEY,
   installCustomFontFaces,
@@ -108,6 +116,17 @@ export function HandwritingStudio({ user }: HandwritingStudioProps) {
   const [fonts, setFonts] = useState<StoredFont[]>([]);
   const [customFamilies, setCustomFamilies] = useState<Record<string, string>>({});
   const [fontKey, setFontKey] = useState(DEFAULT_FONT_KEY);
+
+  // Spacer sliders for the active custom font (em).
+  const [spacerLetter, setSpacerLetter] = useState(DRAWN_SPACING.letterGap);
+  const [spacerWord, setSpacerWord] = useState(DRAWN_SPACING.wordGap);
+  const spacingTimer = useRef<number | null>(null);
+  // The newest Spacer values the user asked for, until the server confirms.
+  const pendingSpacing = useRef<{
+    id: string;
+    letterGap: number;
+    wordGap: number;
+  } | null>(null);
 
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -199,6 +218,46 @@ export function HandwritingStudio({ user }: HandwritingStudioProps) {
     }
   }, [showNotice]);
 
+  // Saves the Spacer after the slider stops moving. A drawn font is rebuilt on
+  // the server with the new gaps; an uploaded font only stores the numbers.
+  const queueSpacingSave = useCallback(
+    (id: string, next: { letterGap: number; wordGap: number }): void => {
+      if (spacingTimer.current !== null) {
+        window.clearTimeout(spacingTimer.current);
+      }
+
+      spacingTimer.current = window.setTimeout(() => {
+        spacingTimer.current = null;
+
+        void (async () => {
+          try {
+            const { font: updated } = await api.updateFont(id, next);
+
+            setFonts((previous) =>
+              previous.map((item) => (item.id === updated.id ? updated : item)),
+            );
+
+            if (updated.source === "drawn") {
+              await adoptFont(updated);
+            }
+          } catch (error) {
+            pendingSpacing.current = null;
+            showNotice("error", messageOf(error));
+          }
+        })();
+      }, 450);
+    },
+    [adoptFont, showNotice],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (spacingTimer.current !== null) {
+        window.clearTimeout(spacingTimer.current);
+      }
+    };
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -279,6 +338,61 @@ export function HandwritingStudio({ user }: HandwritingStudioProps) {
     activeFont?.kind === "custom" && activeFont.id
       ? fonts.find((font) => font.id === activeFont.id)
       : undefined;
+
+  const activeCustomFontId = activeCustomFont?.id ?? null;
+
+  // Load the sliders from the active font. A font list that is older than the
+  // newest slider move (a save still on its way) never pulls a slider back.
+  useEffect(() => {
+    const font = fonts.find((item) => item.id === activeCustomFontId);
+
+    if (!font) {
+      return;
+    }
+
+    const pending = pendingSpacing.current;
+
+    if (
+      pending &&
+      pending.id === font.id &&
+      (pending.letterGap !== font.letterGap || pending.wordGap !== font.wordGap)
+    ) {
+      return;
+    }
+
+    setSpacerLetter(font.letterGap);
+    setSpacerWord(font.wordGap);
+  }, [activeCustomFontId, fonts]);
+
+  // CSS Spacer applies to uploaded fonts only; a drawn font has its gaps baked in.
+  const activeSpacing =
+    activeCustomFont?.source === "uploaded"
+      ? { letterGap: spacerLetter, wordGap: spacerWord }
+      : null;
+
+  const handleSpacerChange = (patch: {
+    letterGap?: number;
+    wordGap?: number;
+  }): void => {
+    if (!activeCustomFontId) {
+      return;
+    }
+
+    const nextLetter = clampLetterGap(patch.letterGap ?? spacerLetter, spacerLetter);
+    const nextWord = clampWordGap(patch.wordGap ?? spacerWord, spacerWord);
+
+    setSpacerLetter(nextLetter);
+    setSpacerWord(nextWord);
+    pendingSpacing.current = {
+      id: activeCustomFontId,
+      letterGap: nextLetter,
+      wordGap: nextWord,
+    };
+    queueSpacingSave(activeCustomFontId, {
+      letterGap: nextLetter,
+      wordGap: nextWord,
+    });
+  };
 
   const familyPending =
     activeFont?.kind === "custom" &&
@@ -416,6 +530,8 @@ export function HandwritingStudio({ user }: HandwritingStudioProps) {
     const family = await adoptFont(font);
 
     setFonts((previous) => [font, ...previous.filter((item) => item.id !== font.id)]);
+    setSpacerLetter(font.letterGap);
+    setSpacerWord(font.wordGap);
 
     if (family) {
       setFontKey(`custom:${font.id}`);
@@ -602,6 +718,7 @@ export function HandwritingStudio({ user }: HandwritingStudioProps) {
               baseFontSize={fontSize}
               baseLineHeight={lineHeight}
               inkColor={inkColor}
+              spacing={activeSpacing}
               onChange={handleEditorChange}
               onNotice={(message, type) => showNotice(type ?? "info", message)}
               onPageLayout={setPageLayout}
@@ -676,6 +793,7 @@ export function HandwritingStudio({ user }: HandwritingStudioProps) {
                 lineHeight={lineHeight}
                 inkColor={inkColor}
                 paperStyle={paperStyle}
+                spacing={activeSpacing}
                 layout={pageLayout}
               />
             </div>
@@ -827,8 +945,89 @@ export function HandwritingStudio({ user }: HandwritingStudioProps) {
                       className="ui-btn h-8 px-2.5 text-[11.5px]"
                     >
                       <Download className="h-3.5 w-3.5" />
-                      Download .ttf
+                      Download .{activeCustomFont.format}
                     </a>
+                  </div>
+                ) : null}
+
+                {activeCustomFont ? (
+                  <div className="mt-2.5 rounded-[var(--radius)] border border-[var(--border-subtle)] p-2.5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="ui-label">Spacer</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const defaults = defaultSpacingFor(activeCustomFont.source);
+                          handleSpacerChange({
+                            letterGap: defaults.letterGap,
+                            wordGap: defaults.wordGap,
+                          });
+                        }}
+                        className="text-[10.5px] font-medium text-[var(--text-soft)] underline decoration-[var(--border-strong)] underline-offset-2 hover:text-[var(--text)]"
+                      >
+                        Reset
+                      </button>
+                    </div>
+                    <div className="mt-2 grid grid-cols-2 gap-3">
+                      <div>
+                        <div className="flex items-baseline justify-between gap-1">
+                          <label
+                            htmlFor="spacer-letter-gap"
+                            className="text-[11px] text-[var(--text-soft)]"
+                          >
+                            Letter gap
+                          </label>
+                          <span className="text-[11px] tabular-nums text-[var(--muted)]">
+                            {spacerLetter.toFixed(2)} em
+                          </span>
+                        </div>
+                        <input
+                          id="spacer-letter-gap"
+                          type="range"
+                          min={LETTER_GAP_RANGE.min}
+                          max={LETTER_GAP_RANGE.max}
+                          step={LETTER_GAP_RANGE.step}
+                          value={spacerLetter}
+                          onChange={(event) =>
+                            handleSpacerChange({
+                              letterGap: Number(event.target.value),
+                            })
+                          }
+                          className="ink-range mt-2"
+                        />
+                      </div>
+                      <div>
+                        <div className="flex items-baseline justify-between gap-1">
+                          <label
+                            htmlFor="spacer-word-gap"
+                            className="text-[11px] text-[var(--text-soft)]"
+                          >
+                            Word gap
+                          </label>
+                          <span className="text-[11px] tabular-nums text-[var(--muted)]">
+                            {spacerWord.toFixed(2)} em
+                          </span>
+                        </div>
+                        <input
+                          id="spacer-word-gap"
+                          type="range"
+                          min={WORD_GAP_RANGE.min}
+                          max={WORD_GAP_RANGE.max}
+                          step={WORD_GAP_RANGE.step}
+                          value={spacerWord}
+                          onChange={(event) =>
+                            handleSpacerChange({
+                              wordGap: Number(event.target.value),
+                            })
+                          }
+                          className="ink-range mt-2"
+                        />
+                      </div>
+                    </div>
+                    <p className="mt-1.5 ui-help">
+                      Moves letters closer or further apart inside a word. The
+                      word space stays open.
+                    </p>
                   </div>
                 ) : null}
               </div>

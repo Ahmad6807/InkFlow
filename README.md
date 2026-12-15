@@ -15,12 +15,22 @@ own TrueType font, and saving pages to a real database.
 - **Download as PNG or PDF** — the page is rendered as real DOM, and html2canvas
   captures exactly that page, including tables, images, shapes and custom fonts.
   The PNG is the whole sheet; the PDF slices it into A4 pages in one file.
-- **Font workshop** — draw all 73 glyphs (a–z, A–Z, 0–9 and 11 punctuation
-  marks) on a guided canvas with variable-width ink, undo, clear, skip and
-  redo. The server compiles the strokes into a real `.ttf`, stores it in the
-  database, and the font appears in the picker immediately.
+- **Font workshop** — make a font in two ways. **Draw** all 73 glyphs (a–z,
+  A–Z, 0–9 and 11 punctuation marks) on a guided canvas with variable-width
+  ink, undo, clear, skip and redo; the server compiles the strokes into a real
+  `.ttf`. Or **upload** a `.ttf` or `.otf` file from your device (up to 5 MB);
+  the server checks it, stores it in the database and the font appears in the
+  picker immediately. Either way the font works in the editor, preview, PNG,
+  PDF, saved pages and download.
+- **Spacer** — every custom font has two Spacer sliders, **Letter gap** and
+  **Word gap** (in em). Letter gap sets the space between letters inside a word;
+  Word gap sets the space between words and never closes fully. Drawn fonts bake
+  the gaps into the `.ttf`; uploaded fonts apply them as CSS `letter-spacing` and
+  `word-spacing`. The sliders live in the font workshop and in the Tools panel
+  for the active custom font.
 - **Fonts are editable** — load any saved font back into the builder, redraw
-  glyphs, rename it and rebuild. Download the `.ttf` at any time.
+  glyphs, rename it, change the Spacer and rebuild. Uploaded fonts can be
+  renamed and get the same Spacer. Download the `.ttf`/`.otf` at any time.
 - **Accounts** — a login/signup screen is the first thing a signed-out visitor
   sees. Accounts are stored in the database, and each account's pages, fonts
   and sessions are private to it.
@@ -65,7 +75,7 @@ app/page.tsx                     server shell → renders the studio
 components/studio/handwriting-studio.tsx   ← FRONT END: all page state, layout, API calls
 components/studio/rich-editor.tsx          Home/Insert ribbon + Tiptap editor
 components/studio/paper-preview.tsx        live DOM paper (html2canvas export target)
-components/studio/font-builder.tsx         the 3-step font workshop
+components/studio/font-builder.tsx         the 3-step font workshop (draw or upload + Spacer)
 components/studio/glyph-pad.tsx            drawing surface (guides, pointer capture, ink width)
 components/studio/documents-panel.tsx      saved-pages list
 ```
@@ -74,9 +84,10 @@ components/studio/documents-panel.tsx      saved-pages list
 app/api/auth/signup/route.ts         create account + session cookie
 app/api/auth/login/route.ts          verify password + session cookie
 app/api/auth/logout/route.ts         delete the session
-app/api/fonts/route.ts               GET list · POST compile + store a font
-app/api/fonts/[id]/route.ts          GET strokes · PATCH rename/redraw · DELETE
-app/api/fonts/[id]/file/route.ts     serves the generated binary (?download=1 to save it)
+app/api/fonts/route.ts               GET list · POST compile + store a drawn font
+app/api/fonts/upload/route.ts        POST store an uploaded .ttf/.otf file
+app/api/fonts/[id]/route.ts          GET strokes · PATCH rename/redraw/Spacer · DELETE
+app/api/fonts/[id]/file/route.ts     serves the font file (?download=1 to save it)
 app/api/documents/route.ts           GET list · POST save page
 app/api/documents/[id]/route.ts      GET · PUT · DELETE one page
 ```
@@ -90,6 +101,8 @@ lib/rich-text.ts          HTML → plain text, title/snippet, empty-page checks
 lib/editor-extensions.ts  Tiptap headings with variants, sup/sub, shapes, shortcuts
 lib/glyph-set.ts          glyph list, guides, name/stroke validation (shared client + server)
 lib/font-builder.ts       strokes → TTF with opentype.js (server only)
+lib/font-file.ts          checks an uploaded .ttf/.otf (signature, tables, glyph count)
+lib/font-spacing.ts       Spacer defaults and ranges (letter gap, word gap, em)
 lib/export-png.ts         html2canvas capture + PNG download of the rendered page
 lib/export-pdf.ts         same capture, sliced into A4 pages and saved with jsPDF
 lib/fonts.ts              bundled fonts + runtime @font-face for saved fonts
@@ -147,9 +160,13 @@ model Font {
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   name       String
   nameKey    String              // lower-cased name, unique per account
-  strokes    String              // editable JSON source: { "a": [[{x,y,w}, ...]], ... }
-  ttf        Bytes                // the compiled font file
-  glyphCount Int      @default(0)
+  strokes    String              // drawn: JSON source; uploaded: "{}"
+  ttf        Bytes                // drawn: compiled font; uploaded: the .ttf/.otf file
+  glyphCount Int      @default(0) // drawn chars, or glyphs in the uploaded file
+  source     String   @default("drawn") // "drawn" or "uploaded"
+  format     String   @default("ttf")   // "ttf" or "otf"
+  letterGap  Float    @default(0.03)   // Spacer letter gap, in em
+  wordGap    Float    @default(0.26)   // Spacer word gap (space width), in em
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
   documents  Document[]
@@ -241,11 +258,35 @@ The complete list is also in the “Keyboard shortcuts” panel under the editor
 4. A font cannot "stroke", only fill, so every contour is wound the same way and
    repeated strokes are separate contours — the non-zero winding rule makes
    overlaps fill solid instead of punching holes.
-5. Each glyph gets an advance width from its rightmost ink plus a side bearing,
-   and is mapped to its Unicode codepoint (`uni0061` for `a`). `.notdef` and
-   space are always included.
+5. Each glyph is shifted so its ink starts at the left side bearing, and its
+   advance width is the ink width plus the two side bearings plus the Spacer
+   letter gap. Where the letter was drawn on the canvas no longer pushes the
+   next letter away, so a word reads as a word. Each glyph is mapped to its
+   Unicode codepoint (`uni0061` for `a`). `.notdef` and space are always
+   included; the space advance is the Spacer word gap (at least 0.12 em, so
+   words never touch).
 6. `opentype.js` serialises it; the bytes are stored in `Font.ttf` and served by
    `GET /api/fonts/:id/file`, which the browser loads with `new FontFace(...)`.
+
+### Uploaded fonts and the Spacer
+
+- `POST /api/fonts/upload` takes `name` and `file` (multipart form data).
+  `lib/font-file.ts` reads the sfnt table directory: the file must be TrueType
+  (`0x00010000` / `true`) or OpenType CFF (`OTTO`), fit in 5 MB, and have a
+  `head`, `cmap` and `maxp` table with at least two glyphs. The bytes are stored
+  as they are; `format` tells `/api/fonts/:id/file` to serve `font/ttf` or
+  `font/otf`, and the browser registers it with the matching `format()` hint.
+- **Spacer** (`letterGap`, `wordGap`, in em):
+  - Drawn font — `PATCH /api/fonts/:id` (or a changed slider in the Tools
+    panel) recompiles the TTF with the new gaps. Letter gap range is −0.10 to
+    0.50 em; word gap is 0.00 to 1.20 em and the space advance never drops below
+    0.12 em.
+  - Uploaded font — the file is never changed. The gaps are applied as CSS
+    `letter-spacing` and `word-spacing` in the editor, the paper preview and
+    the PNG/PDF capture. Letter gap range is −0.10 to 0.50 em; word gap is 0.00
+    to 1.20 em (extra space on top of the font's own space).
+- The Tools panel saves the Spacer 450 ms after the slider stops moving, and
+  updates the font list and preview as soon as the server answers.
 
 `npm run test:font` proves this path: it signs up a throwaway account, verifies
 signed-out requests are rejected, posts dummy strokes, downloads the binary,
@@ -293,11 +334,14 @@ Route handlers, the Prisma client and the UI are unchanged.
   Caveat (the CSS stack is `"your-font", "Caveat", cursive`), so a partial
   alphabet still renders a whole page.
 - Generated glyphs have no kerning pairs or ligatures, and there is no bold or
-  italic variant.
+  italic variant. Uploaded fonts keep whatever tables they carry, but the app
+  uses only the regular face in the file.
 - `opentype.js` writes CFF-flavoured OpenType outlines (file signature `OTTO`)
-  and the app serves it as `.ttf`. Browsers load it perfectly through FontFace;
-  a desktop installer that insists on TrueType `glyf` outlines may prefer the
-  `.otf` extension.
+  and the app serves a drawn font as `.ttf`. Browsers load it perfectly through
+  FontFace; a desktop installer that insists on TrueType `glyf` outlines may
+  prefer the `.otf` extension.
+- Fonts drawn before the Spacer existed still have the old wide advances until
+  they are rebuilt: move a Spacer slider once, or open Edit font and save.
 - The preview is one long DOM sheet with no text truncation. The PNG export
   scale is reduced automatically (down to 0.4×) for pages large enough to hit
   browser canvas limits.

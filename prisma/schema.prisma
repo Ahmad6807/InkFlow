@@ -43,8 +43,9 @@ model Session {
   @@index([expiresAt])
 }
 
-/// A font the user drew by hand. `strokes` is the editable source of truth;
-/// `ttf` is the generated binary that gets served to the browser.
+/// A font the user made. It is either drawn by hand (`strokes` is the editable
+/// source of truth and `ttf` is the compiled binary) or uploaded from a .ttf or
+/// .otf file (`ttf` holds the uploaded file as it is).
 model Font {
   id        String   @id @default(cuid())
   userId    String
@@ -52,12 +53,20 @@ model Font {
   name      String
   /// Lower-cased name, unique per account.
   nameKey   String
-  /// JSON: { "a": [[{x,y,w}, ...], ...], ... } in a 300x300 canvas.
+  /// JSON: { "a": [[{x,y,w}, ...], ...], ... } in a 300x300 canvas. "{}" for uploads.
   strokes   String
-  /// The compiled TrueType font (opentype.js output).
+  /// The font binary: a compiled TrueType font, or the uploaded .ttf/.otf file.
   ttf        Bytes
-  /// Number of characters that actually have strokes (shown in the UI).
+  /// Number of glyphs in the font (drawn characters, or glyphs in the file).
   glyphCount Int      @default(0)
+  /// "drawn" (pen strokes) or "uploaded" (a .ttf/.otf file from the device).
+  source    String   @default("drawn")
+  /// "ttf" or "otf" — tells the browser and the download endpoint the format.
+  format    String   @default("ttf")
+  /// Spacer: gap between letters inside a word, in em (drawn: baked in; uploaded: CSS).
+  letterGap Float    @default(0.03)
+  /// Spacer: width of the space between words, in em (drawn: space advance; uploaded: extra CSS).
+  wordGap   Float    @default(0.26)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 

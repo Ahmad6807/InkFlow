@@ -1,3 +1,4 @@
+import type { FontFormat, FontSource } from "./font-spacing";
 import { countDrawnGlyphs, type StrokeMap } from "./glyph-set";
 
 export type PaperStyle = "plain" | "ruled" | "grid";
@@ -10,6 +11,10 @@ export interface StoredFont {
   updatedAt: string;
   fileUrl: string;
   downloadUrl: string;
+  source: FontSource;
+  format: FontFormat;
+  letterGap: number;
+  wordGap: number;
 }
 
 export interface FontDetail extends StoredFont {
@@ -50,6 +55,10 @@ export interface FontRecordSummary {
   glyphCount: number;
   createdAt: Date;
   updatedAt: Date;
+  source: string;
+  format: string;
+  letterGap: number;
+  wordGap: number;
 }
 
 export function summarizeFont(font: FontRecordSummary): StoredFont {
@@ -62,6 +71,10 @@ export function summarizeFont(font: FontRecordSummary): StoredFont {
     updatedAt: font.updatedAt.toISOString(),
     fileUrl: `/api/fonts/${font.id}/file?v=${version}`,
     downloadUrl: `/api/fonts/${font.id}/file?v=${version}&download=1`,
+    source: font.source === "uploaded" ? "uploaded" : "drawn",
+    format: font.format === "otf" ? "otf" : "ttf",
+    letterGap: font.letterGap,
+    wordGap: font.wordGap,
   };
 }
 
