@@ -15,8 +15,8 @@ own TrueType font, and saving pages to a real database.
 - **Download as PNG or PDF** — the page is rendered as real DOM, and html2canvas
   captures exactly that page, including tables, images, shapes and custom fonts.
   The PNG is the whole sheet; the PDF slices it into A4 pages in one file.
-- **Font workshop** — make a font in two ways. **Draw** all 73 glyphs (a–z,
-  A–Z, 0–9 and 11 punctuation marks) on a guided canvas with variable-width
+- **Font workshop** —   make a font in two ways. **Draw** all 221 glyphs (a–z,
+  A–Z, 0–9, 11 punctuation marks, 99 math symbols and 49 Greek letters) on a guided canvas with variable-width
   ink, undo, clear, skip and redo; the server compiles the strokes into a real
   `.ttf`. Or **upload** a `.ttf` or `.otf` file from your device (up to 5 MB);
   the server checks it, stores it in the database and the font appears in the

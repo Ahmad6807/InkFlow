@@ -33,6 +33,30 @@ export interface GlyphGroup {
   characters: string[];
 }
 
+export const MATH_SYMBOLS: string[] = [
+  // Arithmetic and relations
+  ..."+−×÷±∓=≠≈≡≅∼<>≤≥∝∞",
+  // Powers and roots
+  ..."√∛∜²³¹⁰⁻ⁿ",
+  // Calculus and functions
+  ..."∑∏∫∬∮∂∇∆°′″",
+  // Geometry
+  ..."∠⊥∥△□○",
+  // Sets and logic
+  ..."∈∉∋⊂⊃⊆⊇∪∩∅∧∨¬∀∃∄∴∵",
+  // Arrows
+  ..."→←↑↓↔⇒⇐⇔↦",
+  // Fractions
+  ..."½⅓⅔¼¾⅛⅜⅝⅞",
+  // Other math marks and number sets
+  ..."·…ℓℏℜℑℵℕℤℚℝℂ∘⌊⌋⌈⌉⟨⟩",
+];
+
+export const GREEK_LETTERS: string[] = [
+  ..."αβγδεζηθικλμνξοπρσςτυφχψω",
+  ..."ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ",
+];
+
 export const GLYPH_GROUPS: GlyphGroup[] = [
   { label: "Lowercase", characters: "abcdefghijklmnopqrstuvwxyz".split("") },
   { label: "Uppercase", characters: "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("") },
@@ -41,6 +65,8 @@ export const GLYPH_GROUPS: GlyphGroup[] = [
     label: "Punctuation",
     characters: [".", ",", "!", "?", "'", '"', "-", ":", ";", "(", ")"],
   },
+  { label: "Math symbols", characters: MATH_SYMBOLS },
+  { label: "Greek letters", characters: GREEK_LETTERS },
 ];
 
 export const GLYPH_CHARACTERS: string[] = GLYPH_GROUPS.flatMap(
@@ -105,7 +131,7 @@ export function validateFontName(raw: unknown): FontNameResult {
 /* Stroke validation                                                           */
 /* -------------------------------------------------------------------------- */
 
-const MAX_GLYPHS = 90;
+const MAX_GLYPHS = 250;
 const MAX_STROKES_PER_GLYPH = 120;
 const MAX_POINTS_PER_STROKE = 1500;
 const MAX_SERIALIZED_BYTES = 4 * 1024 * 1024;

@@ -276,7 +276,7 @@ export function GlyphPad({ character, strokes, onChange }: GlyphPadProps) {
     <canvas
       ref={canvasRef}
       role="img"
-      aria-label={`Drawing area for the letter ${character}. Draw with mouse, pen or finger.`}
+      aria-label={`Drawing area for the character ${character}. Draw with mouse, pen or finger.`}
       className="aspect-square w-full touch-none rounded-xl border border-[#ded5c4] bg-[#fffdf7] shadow-inner shadow-[#c9bda8]/30"
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
